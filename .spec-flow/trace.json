@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-07T10:21:41.082Z",
+  "generatedAt": "2026-07-07T14:30:26.560Z",
   "nodes": {
     "fr": [
       {
@@ -201,8 +201,78 @@
         "meaning": "Phiên đã kết thúc, không nhận tin nhắn mới"
       }
     ],
-    "tasks": [],
-    "files": []
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Create filesystem session storage structure",
+        "status": "in-progress"
+      },
+      {
+        "id": "2",
+        "title": "Implement pair code generation with collision detection",
+        "status": "pending"
+      },
+      {
+        "id": "3",
+        "title": "Build /talk:new command handler",
+        "status": "pending"
+      },
+      {
+        "id": "4",
+        "title": "Build /talk:connect command handler",
+        "status": "pending"
+      },
+      {
+        "id": "5",
+        "title": "Implement message append handler with sequence numbering",
+        "status": "pending"
+      },
+      {
+        "id": "6",
+        "title": "Build filesystem watcher with polling or OS-native events",
+        "status": "pending"
+      },
+      {
+        "id": "7",
+        "title": "Build /talk:end command handler with sentinel row",
+        "status": "pending"
+      },
+      {
+        "id": "8",
+        "title": "Implement error code enum and user-friendly error messages",
+        "status": "pending"
+      },
+      {
+        "id": "9",
+        "title": "Create slash command registration and skill manifest",
+        "status": "pending"
+      },
+      {
+        "id": "10",
+        "title": "Write comprehensive test suite covering all critical test cases (TC-001 through TC-009)",
+        "status": "pending"
+      }
+    ],
+    "files": [
+      {
+        "path": "scripts/talk/lib/errors.sh"
+      },
+      {
+        "path": "scripts/talk/lib/session.sh"
+      },
+      {
+        "path": "scripts/talk/lib/message.sh"
+      },
+      {
+        "path": "scripts/talk/tests/helpers.sh"
+      },
+      {
+        "path": "scripts/talk/tests/test_session.sh"
+      },
+      {
+        "path": "scripts/talk/tests/test_message.sh"
+      }
+    ]
   },
   "links": [
     {
@@ -349,6 +419,71 @@
       "from": "AC7",
       "to": "FR-014",
       "type": "src-fr"
+    },
+    {
+      "from": "1",
+      "to": "scripts/talk/lib/errors.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/lib/errors.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "1",
+      "to": "scripts/talk/lib/session.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/lib/session.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "1",
+      "to": "scripts/talk/lib/message.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/lib/message.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "1",
+      "to": "scripts/talk/tests/helpers.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/tests/helpers.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "1",
+      "to": "scripts/talk/tests/test_session.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/tests/test_session.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "1",
+      "to": "scripts/talk/tests/test_message.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/tests/test_message.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "1",
+      "type": "fr-task"
     }
   ]
 }

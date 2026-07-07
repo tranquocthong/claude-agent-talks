@@ -1,0 +1,40 @@
+{
+  "links": [
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/lib/errors.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/lib/session.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/lib/message.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/helpers.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/test_session.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/test_message.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    }
+  ]
+}

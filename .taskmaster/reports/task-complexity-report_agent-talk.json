@@ -1,0 +1,93 @@
+{
+	"meta": {
+		"generatedAt": "2026-07-07T14:06:27.539Z",
+		"tasksAnalyzed": 10,
+		"totalTasks": 10,
+		"analysisCount": 10,
+		"thresholdScore": 5,
+		"projectName": "Taskmaster",
+		"usedResearch": true
+	},
+	"complexityAnalysis": [
+		{
+			"taskId": 1,
+			"taskTitle": "Create filesystem session storage structure",
+			"complexityScore": 6,
+			"recommendedSubtasks": 4,
+			"expansionPrompt": "Break down filesystem session storage into: (1) Directory structure creation with proper error handling for permissions and disk space, (2) session.json atomic write implementation using temp-file-rename pattern or file locking, (3) messages.log NDJSON append-only file handler with concurrent write safety, (4) Comprehensive error handling for filesystem operations (EACCES, ENOSPC, EROFS). Consider OS-specific file locking mechanisms and edge cases like interrupted writes.",
+			"reasoning": "Moderate complexity due to atomic file operations requirements and concurrent access patterns. Atomic writes using temp-file-rename is well-established but requires careful error handling. NDJSON append-only logs are straightforward, but ensuring safety under concurrent writes from two agents needs attention. The task involves filesystem primitives (mkdir, atomic writes, append) without complex business logic, but error handling for various failure modes (permissions, disk full, interrupted operations) adds complexity. 4 subtasks cover the distinct concerns: directory setup, atomic writes, append-only logs, and error handling."
+		},
+		{
+			"taskId": 2,
+			"taskTitle": "Implement pair code generation with collision detection",
+			"complexityScore": 4,
+			"recommendedSubtasks": 3,
+			"expansionPrompt": "Break down pair code generation into: (1) Cryptographically secure random code generation using crypto.randomBytes with alphanumeric conversion (excluding ambiguous characters like 0/O, 1/l/I), (2) Collision detection by scanning ~/.claude/talk-sessions/ directory for existing pair_code folders with retry logic (max 10 attempts), (3) Unit tests for randomness distribution, collision handling, and exhaustion scenarios. Consider edge cases: filesystem scan performance with many sessions, race conditions during concurrent generation.",
+			"reasoning": "Low-moderate complexity. Cryptographic random generation with crypto.randomBytes() is straightforward in Node.js. Collision detection requires filesystem directory scanning which is simple with fs.readdir(). The retry logic is basic (loop with counter). The main challenges are: (1) ensuring good randomness distribution, (2) handling the theoretical exhaustion case, (3) race conditions if two agents generate codes simultaneously. However, these are well-understood patterns. 3 subtasks cleanly separate: generation logic, collision detection/retry, and comprehensive testing."
+		},
+		{
+			"taskId": 3,
+			"taskTitle": "Build /talk:new command handler",
+			"complexityScore": 7,
+			"recommendedSubtasks": 5,
+			"expansionPrompt": "Break down /talk:new into: (1) Argument parsing and validation (extract <question>, check non-empty, handle ERR_TALK_MISSING_QUESTION), (2) Integration with pair code generator (task 2) with collision handling, (3) Session creation orchestration (directory + atomic session.json write with proper fields), (4) Opening message write to messages.log (NDJSON format, sequence_number=1, timestamp), (5) Claude Code slash command registration following skill manifest conventions in .claude/commands/agent-talk/new.md. Consider integration points with tasks 1-2 and proper error propagation.",
+			"reasoning": "Moderate-high complexity as this is an orchestration task integrating multiple components (tasks 1, 2) with business logic. It requires: argument parsing/validation, calling pair code generation with retry, filesystem operations (directory creation, atomic writes), NDJSON formatting, and Claude Code skill registration. Each step has failure modes that need proper error handling and rollback (e.g., if message write fails after session creation). The task has clear dependencies on tasks 1-2 and serves as the entry point for the entire workflow. 5 subtasks cover: validation, pair code integration, session creation, message writing, and command registration."
+		},
+		{
+			"taskId": 4,
+			"taskTitle": "Build /talk:connect command handler",
+			"complexityScore": 7,
+			"recommendedSubtasks": 5,
+			"expansionPrompt": "Break down /talk:connect into: (1) Argument parsing and session lookup (validate pair_code existence, handle ERR_TALK_SESSION_NOT_FOUND), (2) Session state validation (check status for 'waiting', 'connected', 'ended' with appropriate errors ERR_TALK_SESSION_FULL, ERR_TALK_SESSION_ENDED), (3) Atomic session.json update (status='connected', peer=current_agent_id with race condition handling), (4) Opening message retrieval (read seq=1 from messages.log, parse NDJSON, return content), (5) Watcher initialization preparation and command registration. Consider race conditions when two peers attempt to connect simultaneously (second should fail atomically).",
+			"reasoning": "Moderate-high complexity due to multiple validation paths, state transitions, and race condition handling. This command has 3 error conditions to check (not found, full, ended) requiring careful state validation. The atomic update of session.json from 'waiting' to 'connected' must handle the race where two peers try to connect simultaneously (only one should succeed). Reading and parsing the opening message requires NDJSON parsing. Integration point with watcher (task 6) adds complexity. 5 subtasks address: parsing, validation, atomic transition, message retrieval, and watcher setup."
+		},
+		{
+			"taskId": 5,
+			"taskTitle": "Implement message append handler with sequence numbering",
+			"complexityScore": 6,
+			"recommendedSubtasks": 4,
+			"expansionPrompt": "Break down message append into: (1) Session state validation (read session.json, check status != 'ended', handle ERR_TALK_SESSION_ENDED), (2) Sequence number determination (read last line of messages.log, parse seq field, increment atomically - or use atomic counter file approach), (3) NDJSON message append with proper fields (session_id, sender, timestamp ISO8601, content, sequence_number, type=null) using fs.appendFile with 'a' flag, (4) Concurrent write handling and /talk:send command implementation. Consider edge cases: empty log (first message after opening), corrupted last line, concurrent appends from both agents.",
+			"reasoning": "Moderate complexity due to sequence numbering challenges and concurrent write safety. The main difficulty is determining the next sequence number safely: reading the last line of an append-only file and parsing it, then incrementing. This has race conditions if both agents append simultaneously, though OS-level append is atomic for small lines. Alternative approaches (atomic counter file) add complexity. NDJSON formatting and timestamp generation are straightforward. Validation against ended sessions is simple. 4 subtasks cover: validation, sequence logic, NDJSON append, and concurrency handling including command implementation."
+		},
+		{
+			"taskId": 6,
+			"taskTitle": "Build filesystem watcher with OS-native events",
+			"complexityScore": 9,
+			"recommendedSubtasks": 6,
+			"expansionPrompt": "Break down filesystem watcher into: (1) Platform-agnostic abstraction layer using chokidar library (handles inotify/FSEvents/ReadDirectoryChangesW differences), (2) Watcher initialization on messages.log with 'change' event subscription, (3) Byte offset tracking (maintain in-memory pointer to last-read position, read new lines incrementally on each event), (4) NDJSON parsing and message dispatching (parse new lines, detect type='session_ended' sentinel, fire attention via callback/stdout), (5) Non-blocking architecture ensuring agent can execute other commands while watcher runs, (6) Graceful cleanup and self-destruction on sentinel detection or session end. Test latency (<1s per NFR-001) and verify no blocking of main agent thread.",
+			"reasoning": "High complexity due to OS-level file watching, asynchronous event handling, and tight latency requirements. This is the most complex task because: (1) OS filesystem watch APIs differ significantly (inotify vs FSEvents vs ReadDirectoryChangesW), requiring abstraction via chokidar, (2) byte offset tracking requires careful state management to avoid re-reading entire file, (3) non-blocking architecture requires async/event-driven design with proper error handling, (4) sentinel detection and self-cleanup require lifecycle management, (5) firing attention to Claude Code context is non-trivial (callback vs stdout), (6) meeting <1s latency requirement needs testing and tuning. 6 subtasks address each major concern separately."
+		},
+		{
+			"taskId": 7,
+			"taskTitle": "Build /talk:end command handler with sentinel row",
+			"complexityScore": 5,
+			"recommendedSubtasks": 4,
+			"expansionPrompt": "Break down /talk:end into: (1) Session state validation (read session.json, check if already 'ended' for idempotent behavior, inform user gracefully), (2) Atomic session.json status update to 'ended', (3) Sentinel row append to messages.log (type='session_ended', content=null, proper sequence_number, timestamp, sender), (4) Local watcher cleanup (close file handles, remove event listeners, exit watch loop) and command registration. Ensure both initiator and peer can call this command (symmetric). Handle race condition when both sides call /talk:end simultaneously (both should succeed, first write wins).",
+			"reasoning": "Moderate complexity with emphasis on idempotency and race conditions. The task involves: session state check (simple), atomic status update (moderate - must handle race), sentinel row write (straightforward NDJSON append), and watcher cleanup (requires proper resource management). The main challenge is handling the race condition where both agents call /talk:end simultaneously - both should succeed gracefully without errors. Idempotent behavior (second call after already ended) requires careful messaging. 4 subtasks cover: validation/idempotency, atomic update, sentinel write, and cleanup/registration."
+		},
+		{
+			"taskId": 8,
+			"taskTitle": "Implement error code enum and user-friendly error messages",
+			"complexityScore": 3,
+			"recommendedSubtasks": 3,
+			"expansionPrompt": "Break down error handling into: (1) Error code enum/constants definition (ERR_TALK_MISSING_QUESTION, ERR_TALK_SESSION_NOT_FOUND, ERR_TALK_SESSION_FULL, ERR_TALK_SESSION_ENDED) with exit code 1 mapping, (2) ErrorHandler class/module with formatting logic (include pair_code in messages where relevant, follow Claude Code display conventions - plain text, no emoji), (3) User-friendly message templates per SD §12.2 table with clear actionable guidance. Ensure error serialization for logging/debugging and consistent formatting across all commands.",
+			"reasoning": "Low complexity as this is primarily a data structure and string formatting task. The main work is: (1) defining error constants (trivial), (2) creating message templates per the SD specification (straightforward mapping from SD §12.2 table), (3) implementing a formatter/handler that returns consistent output (simple class with methods). No complex business logic, no filesystem operations, no concurrency concerns. The main consideration is ensuring consistency across all command handlers and providing truly helpful messages. 3 subtasks cover: constants, handler implementation, and message templates."
+		},
+		{
+			"taskId": 9,
+			"taskTitle": "Create slash command registration and skill manifest",
+			"complexityScore": 4,
+			"recommendedSubtasks": 3,
+			"expansionPrompt": "Break down command registration into: (1) Skill manifest creation following Claude Code conventions (define agent-talk skill namespace, list all commands with descriptions), (2) Individual command .md files in .claude/commands/agent-talk/ directory (/talk:new.md, /talk:connect.md, /talk:send.md, /talk:end.md) with usage instructions, syntax, examples, and error scenarios, (3) Integration with Claude Code's skill discovery system (ensure commands appear in /help output, test command routing to handlers). Research Claude Code skill conventions by examining existing .claude/commands/tm/ examples in the codebase.",
+			"reasoning": "Low-moderate complexity as this is primarily documentation and configuration. The task requires: (1) understanding Claude Code skill conventions (examples exist in .claude/commands/tm/), (2) writing clear documentation for 4 commands, (3) ensuring proper directory structure and discovery. No complex logic, but requires attention to detail for consistent formatting and complete documentation. The existing .claude/commands/tm/ directory provides clear patterns to follow. 3 subtasks cover: manifest creation, individual command docs, and integration/testing."
+		},
+		{
+			"taskId": 10,
+			"taskTitle": "Write comprehensive test suite covering all critical test cases (TC-001 through TC-009)",
+			"complexityScore": 8,
+			"recommendedSubtasks": 5,
+			"expansionPrompt": "Break down test suite into: (1) Test framework setup (Jest/Mocha) with test harness simulating two agent sessions and shared filesystem, (2) Happy path tests (TC-001 talk:new, TC-002 talk:connect with opening message, TC-004 message ordering with non-blocking watcher), (3) Error condition tests (TC-003 missing question, TC-007 invalid pair code, TC-008 session full, TC-009 send to ended session), (4) Concurrency and termination tests (TC-005 end by initiator, TC-006 end by peer, concurrent message appends, race condition handling, watcher latency measurement <1s per NFR-001), (5) State transition verification and coverage report (test all transitions from SD §10.4, achieve >90% code coverage, add stress tests: 100 concurrent sessions, rapid message bursts, filesystem permission errors). Consider cross-platform testing if possible (macOS, Linux).",
+			"reasoning": "High complexity as comprehensive testing of a concurrent, filesystem-based, event-driven system. This task requires: (1) complex test harness simulating two independent agent sessions sharing filesystem, (2) testing all 9 critical test cases from SD with proper setup/teardown, (3) testing concurrent operations (race conditions, simultaneous writes), (4) measuring and verifying latency requirements (<1s), (5) testing all state transitions and error paths, (6) achieving high coverage. Concurrency testing is particularly challenging. Watcher testing requires async/event-driven test patterns. Filesystem cleanup between tests adds complexity. 5 subtasks organize by: setup, happy paths, errors, concurrency/termination, and coverage/stress testing."
+		}
+	]
+}
