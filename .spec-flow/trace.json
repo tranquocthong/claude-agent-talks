@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-07T14:30:26.560Z",
+  "generatedAt": "2026-07-07T14:40:36.361Z",
   "nodes": {
     "fr": [
       {
@@ -205,12 +205,12 @@
       {
         "id": "1",
         "title": "Create filesystem session storage structure",
-        "status": "in-progress"
+        "status": "done"
       },
       {
         "id": "2",
         "title": "Implement pair code generation with collision detection",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "3",
@@ -271,6 +271,12 @@
       },
       {
         "path": "scripts/talk/tests/test_message.sh"
+      },
+      {
+        "path": "scripts/talk/lib/pair_code.sh"
+      },
+      {
+        "path": "scripts/talk/tests/test_pair_code.sh"
       }
     ]
   },
@@ -481,8 +487,33 @@
       "type": "fr-file"
     },
     {
+      "from": "2",
+      "to": "scripts/talk/lib/pair_code.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/lib/pair_code.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "2",
+      "to": "scripts/talk/tests/test_pair_code.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/tests/test_pair_code.sh",
+      "type": "fr-file"
+    },
+    {
       "from": "FR-002",
       "to": "1",
+      "type": "fr-task"
+    },
+    {
+      "from": "FR-002",
+      "to": "2",
       "type": "fr-task"
     }
   ]

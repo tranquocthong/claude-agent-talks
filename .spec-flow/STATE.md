@@ -1,25 +1,25 @@
 # STATE — agent-talk
 
-> Generated: 2026-07-07T14:30:48.377Z
+> Generated: 2026-07-07T14:40:46.394Z
 
 ## Position
 
 - Feature: **agent-talk**
-- Progress: 1/10 tasks done (10%)
-- Note: task #1 done — bash lib (session.sh, message.sh, errors.sh) TDD green, smoke deferred (no command surface yet)
+- Progress: 2/10 tasks done (20%)
+- Note: task #2 done — pair_code.sh TDD green (8/8), smoke deferred
 
 ## Next Step
 
-- `/sf:phase agent-talk` — 9 pending · 0 wip.
+- `/sf:phase agent-talk` — 8 pending · 0 wip.
 
 ## Task Counts by Status
 
-  done: 1
-  pending: 9
+  done: 2
+  pending: 8
 
 ## Trace Coverage
 
-- FR: 15 · TC: 9 · Links: 42
+- FR: 15 · TC: 9 · Links: 47
 
 ## Blockers
 
@@ -27,4 +27,4 @@
 
 ## Last Activity
 
-- 2026-07-07T14:30:48.377Z — task #1 done — bash lib (session.sh, message.sh, errors.sh) TDD green, smoke deferred (no command surface yet)
+- 2026-07-07T14:40:46.394Z — task #2 done — pair_code.sh TDD green (8/8), smoke deferred
