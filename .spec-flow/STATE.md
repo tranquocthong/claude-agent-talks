@@ -1,16 +1,16 @@
 # STATE — agent-talk
 
-> Generated: 2026-07-07T10:21:47.847Z
+> Generated: 2026-07-07T10:54:24.307Z
 
 ## Position
 
 - Feature: **agent-talk**
 - Progress: No tasks tracked
-- Note: srs-ingest complete
+- Note: checklist filled (9 live-e2e tests) — ready for /sf:phase
 
 ## Next Step
 
-- SD clean — `/sf:checklist agent-talk`.
+- `/sf:phase agent-talk` — it seeds tasks (parse-prd, agent-run) then implements.
 
 ## Task Counts by Status
 
@@ -26,4 +26,4 @@
 
 ## Last Activity
 
-- 2026-07-07T10:21:47.847Z — srs-ingest complete
+- 2026-07-07T10:54:24.307Z — checklist filled (9 live-e2e tests) — ready for /sf:phase
