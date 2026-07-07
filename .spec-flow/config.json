@@ -1,0 +1,40 @@
+{
+  "project": "claude-agent-talks",
+  "stack": "unknown",
+  "designTypeDefault": "auto",
+  "language": "vi",
+  "smokeTag": "smoke",
+  "regressionTag": "regression",
+  "mode": "adaptive",
+  "conventions": {
+    "frPrefix": "FR-",
+    "tcPrefix": "TC-",
+    "errorCodePrefix": "ERR_",
+    "errorCodePattern": null
+  },
+  "verify": {
+    "testCommand": null,
+    "coverageThreshold": null,
+    "coverageCommand": null,
+    "forbiddenPatterns": [],
+    "scanPath": "src",
+    "secretScan": true
+  },
+  "branching": {
+    "mode": "per-sd",
+    "base": "main",
+    "templates": {
+      "sd": "feat/{feature}",
+      "bug": "fix/{id}-{slug}",
+      "change": "{type}/{id}-{slug}"
+    }
+  },
+  "phase": {
+    "confirmTasks": true
+  },
+  "models": {
+    "sdAuthor": null,
+    "hybridExecutor": "sonnet"
+  },
+  "createdAt": "2026-07-07T09:32:11.744Z"
+}
