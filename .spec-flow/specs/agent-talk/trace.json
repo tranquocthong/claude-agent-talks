@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-07T14:40:36.361Z",
+  "generatedAt": "2026-07-07T23:40:22.629Z",
   "nodes": {
     "fr": [
       {
@@ -210,12 +210,12 @@
       {
         "id": "2",
         "title": "Implement pair code generation with collision detection",
-        "status": "in-progress"
+        "status": "done"
       },
       {
         "id": "3",
         "title": "Build /talk:new command handler",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "4",
@@ -277,6 +277,15 @@
       },
       {
         "path": "scripts/talk/tests/test_pair_code.sh"
+      },
+      {
+        "path": "scripts/talk/new.sh"
+      },
+      {
+        "path": "scripts/talk/tests/test_new.sh"
+      },
+      {
+        "path": ".claude/commands/talk/new.md"
       }
     ]
   },
@@ -507,6 +516,36 @@
       "type": "fr-file"
     },
     {
+      "from": "3",
+      "to": "scripts/talk/new.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/new.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "3",
+      "to": "scripts/talk/tests/test_new.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": "scripts/talk/tests/test_new.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "3",
+      "to": ".claude/commands/talk/new.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-002",
+      "to": ".claude/commands/talk/new.md",
+      "type": "fr-file"
+    },
+    {
       "from": "FR-002",
       "to": "1",
       "type": "fr-task"
@@ -514,6 +553,11 @@
     {
       "from": "FR-002",
       "to": "2",
+      "type": "fr-task"
+    },
+    {
+      "from": "FR-002",
+      "to": "3",
       "type": "fr-task"
     }
   ]

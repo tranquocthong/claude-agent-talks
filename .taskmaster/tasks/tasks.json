@@ -86,18 +86,80 @@
         "id": "3",
         "title": "Build /talk:new command handler",
         "description": "Implement the /talk:new <question> slash command that creates a session, writes the opening message, and returns the pair code",
-        "details": "Create .claude/commands/talk/new.md markdown prompt file that instructs the agent to invoke scripts/talk/new.sh via Bash tool. The new.sh script should: (1) Parse command arguments to extract <question> from $1. Validate: reject if missing or empty string (test -z) → exit 1 with ERR_TALK_MISSING_QUESTION to stderr. (2) Generate unique pair_code by calling generate_pair_code() from lib/pair_code.sh. (3) Create session directory using create_session_dir() from lib/session.sh. (4) Atomic write session.json with status='waiting', initiator=$AGENT_ID (use $$ for PID or generate UUID with 'uuidgen' if available), created_at (ISO8601 via date), peer=null using atomic_write_session_json() from lib/session.sh. (5) Append first message to messages.log using append_message() from lib/message.sh: session_id=pair_code, sender='initiator', timestamp (ISO8601), content=$1, sequence_number=1, type=null. (6) Display pair code to stdout: 'echo \"Pair code: $pair_code\"'. Script exits 0 on success. The .md file provides usage examples and expected output format.",
+        "details": "Create .claude/commands/talk/new.md markdown prompt file that instructs the agent to invoke scripts/talk/new.sh via Bash tool. The new.sh script should: (1) Parse command arguments to extract <question> from $1. Validate: reject if missing or empty string (test -z) → exit 1 with ERR_TALK_MISSING_QUESTION to stderr. (2) Generate unique pair_code by calling generate_pair_code() from lib/pair_code.sh. (3) Create session directory using create_session_dir() from lib/session.sh. (4) Atomic write session.json with status='waiting', initiator=$AGENT_ID (use $$ for PID or generate UUID with 'uuidgen' if available), created_at (ISO8601 via date), peer=null using atomic_write_session_json() from lib/session.sh. (5) Append first message to messages.log using append_message() from lib/message.sh: session_id=pair_code, sender='initiator', timestamp (ISO8601), content=$1, sequence_number=1, type=null. (6) Display pair code to stdout: 'echo \"Pair code: $pair_code\"'. Script exits 0 on success. The .md file provides usage examples and expected output format.\n<info added on 2026-07-07T23:39:47.423Z>\nImplementation complete: FR-001/FR-002/FR-003/FR-004 fulfilled. Deliverables: scripts/talk/new.sh (backing implementation), scripts/talk/tests/test_new.sh (23/23 TAP tests passing), .claude/commands/talk/new.md (slash command prompt). TDD cycle: RED phase confirmed (new.sh absent → test exits 1). GREEN phase: all 23 assertions pass. Smoke test passed: invoked 'scripts/talk/new.sh Hãy review hàm X cho tôi' → exit 0, pair code printed to stdout, session.json created with status='waiting' and peer=null, messages.log written with seq=1 sender='initiator' and correct content field. Error case validation: both no-argument and empty-string invocations exit 1 with [ERR_TALK_MISSING_QUESTION] error message, no session directory created (satisfies AC3). Cleanup completed, no orphaned artifacts.\n</info added on 2026-07-07T23:39:47.423Z>",
         "testStrategy": "Manual live-e2e test TC-001 in CHECKLIST.yaml: run /talk:new \"Test question\" via Claude Code slash command, verify pair code appears in output, verify ~/.claude/talk-sessions/<pair_code>/session.json exists with status='waiting', verify messages.log contains exactly 1 line with seq=1 and sender='initiator'. Shell unit tests: test argument parsing, test error on empty question, test session creation flow. Integration test: concurrent /talk:new calls from two shell processes, verify no race conditions in pair code generation.",
         "priority": "high",
         "dependencies": [
           "1",
           "2"
         ],
-        "status": "pending",
-        "subtasks": [],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement argument parsing and validation in new.sh",
+            "description": "Parse <question> from $1 argument and validate it is non-empty. Exit with ERR_TALK_MISSING_QUESTION error code if validation fails.",
+            "dependencies": [],
+            "details": "Create scripts/talk/new.sh with shebang (#!/usr/bin/env bash) and strict error handling (set -euo pipefail). Implement argument parsing to extract question from $1. Add validation logic: use 'test -z \"$1\"' to check if argument is missing or empty string. If validation fails, write 'ERR_TALK_MISSING_QUESTION' to stderr and exit 1. If validation passes, store question in local variable for use in later steps. Include helpful error message like 'Error: Question argument is required' to stderr before exit.",
+            "status": "pending",
+            "testStrategy": "Shell unit tests: invoke new.sh with no arguments, verify exit code 1 and ERR_TALK_MISSING_QUESTION in stderr. Test with empty string argument, verify same error. Test with valid question, verify no validation error. Manual test: run script directly and verify error messages are user-friendly.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Integrate pair code generation with collision retry logic",
+            "description": "Call generate_pair_code() from lib/pair_code.sh with collision detection and retry mechanism to ensure unique pair code generation.",
+            "dependencies": [],
+            "details": "Source lib/pair_code.sh in new.sh script. Implement retry loop (max 10 attempts) that calls generate_pair_code() and checks if returned pair_code directory already exists in ~/.claude/talk-sessions/. Use 'test -d' to check for collision. If collision detected, log warning and retry. If max retries exceeded, exit 1 with ERR_TALK_PAIR_CODE_COLLISION to stderr. On success, store pair_code in variable for use in session creation. This integrates with task 2's collision detection mechanism and ensures uniqueness under concurrent execution.",
+            "status": "pending",
+            "testStrategy": "Shell unit tests: mock generate_pair_code() to return predetermined values, verify retry logic works by simulating collisions. Test max retry limit by creating directories for all mock codes. Manual live-e2e test: run multiple new.sh instances concurrently and verify no duplicate pair codes created. Verify error handling when max retries exceeded.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Orchestrate session creation with atomic session.json write",
+            "description": "Create session directory and atomically write session.json with proper fields (status='waiting', initiator, created_at, peer=null).",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Source lib/session.sh in new.sh. Call create_session_dir($pair_code) to create ~/.claude/talk-sessions/$pair_code/ directory structure. Generate initiator ID using $$ (current PID) or 'uuidgen' if available (prefer uuidgen for uniqueness). Generate ISO8601 timestamp using 'date -u +\"%Y-%m-%dT%H:%M:%SZ\"'. Call atomic_write_session_json($pair_code, $json_content) with JSON object containing: status='waiting', initiator=$initiator_id, created_at=$timestamp, peer=null. Use jq or heredoc to construct valid JSON. Handle errors from both functions and propagate to caller. If session.json write fails, clean up created directory to avoid orphaned state.",
+            "status": "pending",
+            "testStrategy": "Shell unit tests: verify session directory created with correct permissions, verify session.json contains all required fields with correct types, verify atomic write behavior (no partial writes on failure). Test error handling by simulating permission errors. Manual test: inspect created session.json with jq, verify ISO8601 timestamp format, verify initiator ID format.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Write opening message to messages.log in NDJSON format",
+            "description": "Append the first message to messages.log with proper NDJSON structure including sequence_number=1, timestamp, sender='initiator', and question content.",
+            "dependencies": [
+              3
+            ],
+            "details": "Source lib/message.sh in new.sh. Generate ISO8601 timestamp for message. Call append_message($pair_code, $sender='initiator', $content=$question, $sequence_number=1, $type=null) from lib/message.sh. The function should write a single NDJSON line to ~/.claude/talk-sessions/$pair_code/messages.log containing: {\"session_id\":\"$pair_code\",\"sender\":\"initiator\",\"timestamp\":\"$iso_timestamp\",\"content\":\"$question\",\"sequence_number\":1,\"type\":null}. Use jq or printf with proper JSON escaping for content field to handle special characters and newlines. Ensure atomic append operation (single write call) to avoid corruption. Handle write errors and propagate to caller.",
+            "status": "pending",
+            "testStrategy": "Shell unit tests: verify messages.log contains exactly 1 line after write, verify NDJSON format is valid (parse with jq), verify all required fields present with correct values, verify sequence_number=1. Test content escaping with special characters (quotes, newlines, unicode). Manual test per CHECKLIST.yaml TC-001: verify messages.log exists and contains opening message with correct structure.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Create Claude Code slash command registration in .claude/commands/",
+            "description": "Create .claude/commands/agent-talk/new.md skill manifest following Claude Code conventions to register /talk:new command.",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Create directory .claude/commands/agent-talk/ and file new.md. The markdown file should instruct the agent to: (1) Parse user's slash command arguments to extract <question>. (2) Invoke scripts/talk/new.sh via Bash tool passing <question> as $1. (3) Parse script output to extract pair code from stdout line 'Pair code: XXXX'. (4) Display pair code to user with friendly message. Include usage documentation: command syntax '/talk:new <question>', description of what it does, example invocations, expected output format, and common error scenarios (missing question, collision retry, filesystem errors). Follow Claude Code skill manifest conventions for command discovery and help text. The skill should handle script errors gracefully and display user-friendly messages.",
+            "status": "pending",
+            "testStrategy": "Manual live-e2e test per CHECKLIST.yaml TC-001: run '/talk:new \"Test question\"' from Claude Code CLI, verify pair code appears in output, verify all filesystem artifacts created correctly. Test error handling: invoke with no arguments, verify user-friendly error message. Verify command appears in Claude Code help or autocomplete if supported. Test from fresh Claude Code session to ensure command is discoverable.",
+            "parentId": "undefined"
+          }
+        ],
         "complexity": 7,
         "recommendedSubtasks": 5,
-        "expansionPrompt": "Break down /talk:new into: (1) Argument parsing and validation (extract <question>, check non-empty, handle ERR_TALK_MISSING_QUESTION), (2) Integration with pair code generator (task 2) with collision handling, (3) Session creation orchestration (directory + atomic session.json write with proper fields), (4) Opening message write to messages.log (NDJSON format, sequence_number=1, timestamp), (5) Claude Code slash command registration following skill manifest conventions in .claude/commands/agent-talk/new.md. Consider integration points with tasks 1-2 and proper error propagation."
+        "expansionPrompt": "Break down /talk:new into: (1) Argument parsing and validation (extract <question>, check non-empty, handle ERR_TALK_MISSING_QUESTION), (2) Integration with pair code generator (task 2) with collision handling, (3) Session creation orchestration (directory + atomic session.json write with proper fields), (4) Opening message write to messages.log (NDJSON format, sequence_number=1, timestamp), (5) Claude Code slash command registration following skill manifest conventions in .claude/commands/agent-talk/new.md. Consider integration points with tasks 1-2 and proper error propagation.",
+        "updatedAt": "2026-07-07T23:40:34.411Z"
       },
       {
         "id": "4",
@@ -223,9 +285,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-07-07T14:40:41.925Z",
+      "lastModified": "2026-07-07T23:40:34.411Z",
       "taskCount": 10,
-      "completedCount": 2,
+      "completedCount": 3,
       "tags": [
         "agent-talk"
       ]
