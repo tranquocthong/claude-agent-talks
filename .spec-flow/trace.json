@@ -1,0 +1,354 @@
+{
+  "feature": "agent-talk",
+  "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
+  "generatedAt": "2026-07-07T10:21:41.082Z",
+  "nodes": {
+    "fr": [
+      {
+        "id": "FR-001",
+        "text": "Hệ thống phải từ chối `/talk:new` khi không có nội dung mở đầu (thiếu `<question>` hoặc chuỗi rỗng), trả về lỗi rõ ràng và không tạo phiên rỗng.",
+        "priority": "Must Have",
+        "source": "SRS Rules; AC3"
+      },
+      {
+        "id": "FR-002",
+        "text": "`/talk:new <question>` phải tạo một phiên mới ở trạng thái `waiting`, sinh một pair code ngắn ngẫu nhiên không trùng với bất kỳ phiên đang active nào.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §1; AC1"
+      },
+      {
+        "id": "FR-003",
+        "text": "Nội dung `<question>` phải được ghi ngay thành tin nhắn đầu tiên (sequence_number=1, sender=initiator) trong `messages.log` của phiên ngay lúc tạo — trước khi trả về pair code.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §1; AC1"
+      },
+      {
+        "id": "FR-004",
+        "text": "Lệnh `/talk:new` phải hiển thị pair code trong output ngay sau khi phiên được tạo thành công.",
+        "priority": "Must Have",
+        "source": "SRS Trigger; AC1"
+      },
+      {
+        "id": "FR-005",
+        "text": "`/talk:connect <pair_code>` phải tìm phiên theo pair code; nếu phiên tồn tại và đang ở trạng thái `waiting`, chuyển trạng thái sang `connected` và đăng ký agent hiện tại là peer.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §3; AC2"
+      },
+      {
+        "id": "FR-006",
+        "text": "`/talk:connect` phải trả về ngay tin nhắn mở đầu (sequence_number=1) cho bên peer sau khi kết nối thành công; peer thấy câu hỏi cụ thể ngay lập tức mà không cần chờ thêm.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §3; AC2"
+      },
+      {
+        "id": "FR-007",
+        "text": "Sau khi phiên ở trạng thái `connected`, mỗi tin nhắn được ghi vào `messages.log` theo đúng thứ tự gửi, kèm sender, timestamp, và sequence_number tăng dần.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §4; AC4"
+      },
+      {
+        "id": "FR-008",
+        "text": "Một watcher nền (non-blocking) phải được khởi động sau khi phiên kết nối để theo dõi `messages.log`; khi có tin nhắn mới, watcher fire attention chủ động cho agent — agent không bị block trong lúc chờ.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §5; AC4; SRS NFR"
+      },
+      {
+        "id": "FR-009",
+        "text": "Hội thoại phải tự do (free-form); hệ thống không được ép cấu trúc turn-taking.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §6; SRS Out of scope"
+      },
+      {
+        "id": "FR-010",
+        "text": "Cả initiator lẫn peer đều phải có thể gọi `/talk:end` để kết thúc phiên — quyền kết thúc không giới hạn cho một bên.",
+        "priority": "Must Have",
+        "source": "SRS Trigger; AC5"
+      },
+      {
+        "id": "FR-011",
+        "text": "Khi `/talk:end` được gọi, phiên chuyển sang trạng thái `ended`; nếu bên còn lại đang có watcher nền chạy, watcher đó phải được đánh thức ngay với thông báo phiên đã kết thúc — không được để watcher treo vô thời hạn.",
+        "priority": "Must Have",
+        "source": "SRS Behaviors §7; AC5"
+      },
+      {
+        "id": "FR-012",
+        "text": "`/talk:connect` với pair code không tồn tại phải trả về lỗi rõ ràng (session not found); không được tạo phiên mới ngầm định.",
+        "priority": "Must Have",
+        "source": "SRS Rules; AC6"
+      },
+      {
+        "id": "FR-013",
+        "text": "`/talk:connect` khi phiên đã ở trạng thái `connected` (đã có đủ 2 bên) phải từ chối với lỗi rõ ràng (session full); không cho phép bên thứ ba tham gia.",
+        "priority": "Must Have",
+        "source": "SRS Rules; AC6"
+      },
+      {
+        "id": "FR-014",
+        "text": "Gửi tin nhắn vào phiên đã ở trạng thái `ended` phải trả về lỗi rõ ràng cho bên gửi; tin nhắn không được ghi vào `messages.log` của phiên đã đóng.",
+        "priority": "Must Have",
+        "source": "SRS Rules; AC7"
+      },
+      {
+        "id": "FR-015",
+        "text": "Tin nhắn gửi trong lúc bên nhận chưa kịp đọc phải được xếp hàng đúng thứ tự trong `messages.log` (không cần ACK); bên nhận đọc đầy đủ khi watcher fire attention.",
+        "priority": "Should Have",
+        "source": "SRS Rules"
+      }
+    ],
+    "tc": [
+      {
+        "id": "TC-001",
+        "flow": "talk:new happy path",
+        "text": "Tạo phiên mới với câu hỏi hợp lệ",
+        "expected": "Pair code hiển thị trong output; `session.json` status=`waiting`; `messages.log` chứa 1 dòng seq=1, sender=initiator, content=\"Hãy review hàm X\""
+      },
+      {
+        "id": "TC-002",
+        "flow": "talk:connect happy path",
+        "text": "Ghép vào phiên hợp lệ, nhận tin nhắn mở đầu",
+        "expected": "`session.json` status=`connected`, peer được đăng ký; output hiển thị tin nhắn mở đầu \"Hãy review hàm X\" ngay lập tức"
+      },
+      {
+        "id": "TC-003",
+        "flow": "talk:new thiếu question",
+        "text": "Tạo phiên không có nội dung mở đầu",
+        "expected": "Lỗi ERR_TALK_MISSING_QUESTION; không có thư mục phiên nào được tạo trong `~/.claude/talk-sessions/`"
+      },
+      {
+        "id": "TC-004",
+        "flow": "Message ordering + watcher non-blocking",
+        "text": "Gửi và nhận tin nhắn theo thứ tự; watcher không block",
+        "expected": "`messages.log` chứa 4 dòng (seq=1..4) theo thứ tự ghi; watcher của từng bên fire attention sau mỗi lần ghi; agent không bị freeze trong lúc chờ"
+      },
+      {
+        "id": "TC-005",
+        "flow": "/talk:end bởi initiator",
+        "text": "Initiator kết thúc phiên khi B đang có watcher",
+        "expected": "`session.json` status=`ended`; sentinel row ghi vào `messages.log`; watcher của B được đánh thức với thông báo kết thúc; watcher B tự hủy"
+      },
+      {
+        "id": "TC-006",
+        "flow": "/talk:end bởi peer",
+        "text": "Peer kết thúc phiên khi A đang có watcher",
+        "expected": "`session.json` status=`ended`; sentinel row ghi vào `messages.log`; watcher của A được đánh thức với thông báo kết thúc; watcher A tự hủy"
+      },
+      {
+        "id": "TC-007",
+        "flow": "talk:connect pair code không tồn tại",
+        "text": "Ghép vào phiên với code sai",
+        "expected": "Lỗi ERR_TALK_SESSION_NOT_FOUND; không có phiên mới nào được tạo ngầm"
+      },
+      {
+        "id": "TC-008",
+        "flow": "talk:connect phiên đã full",
+        "text": "Thử ghép bên thứ ba",
+        "expected": "Lỗi ERR_TALK_SESSION_FULL; `session.json` không thay đổi"
+      },
+      {
+        "id": "TC-009",
+        "flow": "Gửi tin nhắn vào phiên ended",
+        "text": "Gửi sau khi phiên đã kết thúc",
+        "expected": "Lỗi ERR_TALK_SESSION_ENDED; không có dòng mới nào được append vào `messages.log`"
+      }
+    ],
+    "nfr": [
+      {
+        "id": "NFR-001",
+        "category": "Latency",
+        "text": "Watcher nền phải fire attention gần như tức thời khi có tin nhắn mới; không phải polling định kỳ nhiều giây; watcher không được chặn (block) toàn bộ agent trong lúc chờ.",
+        "target": "Dưới 1 giây từ lúc tin nhắn được ghi xong đến lúc fire attention; zero blocking của agent thread chính."
+      },
+      {
+        "id": "NFR-002",
+        "category": "Infrastructure",
+        "text": "Skill không được yêu cầu hạ tầng bổ sung ngoài filesystem cục bộ; không cần server, không cần network, không cần daemon riêng.",
+        "target": "Hoàn toàn self-contained, chỉ dùng filesystem local."
+      }
+    ],
+    "errors": [
+      {
+        "code": "ERR_TALK_MISSING_QUESTION",
+        "http": "1",
+        "trigger": "`/talk:new` được gọi không kèm `<question>` hoặc argument là chuỗi rỗng"
+      },
+      {
+        "code": "ERR_TALK_SESSION_NOT_FOUND",
+        "http": "1",
+        "trigger": "`/talk:connect <pair_code>` với pair code không tồn tại trong `~/.claude/talk-sessions/`"
+      },
+      {
+        "code": "ERR_TALK_SESSION_FULL",
+        "http": "1",
+        "trigger": "`/talk:connect <pair_code>` khi phiên đã ở trạng thái `connected` — đã có đủ 2 bên"
+      },
+      {
+        "code": "ERR_TALK_SESSION_ENDED",
+        "http": "1",
+        "trigger": "Gửi tin nhắn hoặc `/talk:connect` vào phiên đã ở trạng thái `ended`"
+      }
+    ],
+    "states": [
+      {
+        "name": "`waiting`",
+        "meaning": "Phiên được tạo, chờ peer ghép vào"
+      },
+      {
+        "name": "`connected`",
+        "meaning": "Cả hai bên đã tham gia, hội thoại đang diễn ra"
+      },
+      {
+        "name": "`ended`",
+        "meaning": "Phiên đã kết thúc, không nhận tin nhắn mới"
+      }
+    ],
+    "tasks": [],
+    "files": []
+  },
+  "links": [
+    {
+      "from": "FR-001",
+      "to": "TC-003",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-002",
+      "to": "TC-001",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-003",
+      "to": "TC-001",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-004",
+      "to": "TC-001",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-005",
+      "to": "TC-002",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-006",
+      "to": "TC-002",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-007",
+      "to": "TC-004",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-008",
+      "to": "TC-004",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-010",
+      "to": "TC-005",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-010",
+      "to": "TC-006",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-011",
+      "to": "TC-005",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-011",
+      "to": "TC-006",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-012",
+      "to": "TC-007",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-013",
+      "to": "TC-008",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-014",
+      "to": "TC-009",
+      "type": "fr-tc"
+    },
+    {
+      "from": "FR-015",
+      "to": "TC-004",
+      "type": "fr-tc"
+    },
+    {
+      "from": "AC3",
+      "to": "FR-001",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC1",
+      "to": "FR-002",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC1",
+      "to": "FR-003",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC1",
+      "to": "FR-004",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC2",
+      "to": "FR-005",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC2",
+      "to": "FR-006",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC4",
+      "to": "FR-007",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC4",
+      "to": "FR-008",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC5",
+      "to": "FR-010",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC5",
+      "to": "FR-011",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC6",
+      "to": "FR-012",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC6",
+      "to": "FR-013",
+      "type": "src-fr"
+    },
+    {
+      "from": "AC7",
+      "to": "FR-014",
+      "type": "src-fr"
+    }
+  ]
+}
