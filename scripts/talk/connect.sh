@@ -217,8 +217,12 @@ opening_content="$(printf '%s' "$opening_msg_line" | \
 # ---------------------------------------------------------------------------
 printf 'Đã kết nối phiên %s. Tin nhắn mở đầu: "%s"\n' "$pair_code" "$opening_content"
 
-# NOTE: Background Watcher (SD §10.8, FR-008) hook point — task 6 will add the
-# watcher launch here, after the session transitions to connected and the
-# opening message has been delivered to the peer.
+# Background Watcher (SD §10.8, FR-008) integration note:
+# The watcher is launched by the invoking agent (not by this script) using the
+# Monitor tool immediately after this script exits 0.  See the instructions in
+# .claude/commands/talk/connect.md (Step 4) for the exact Monitor call.
+# Command: scripts/talk/watch.sh <pair_code> 1
+#   start_seq=1 because the peer just received seq=1 synchronously above and
+#   should only be notified of seq > 1 (the initiator's replies).
 
 exit 0

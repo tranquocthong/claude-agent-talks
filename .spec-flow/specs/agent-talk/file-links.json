@@ -125,6 +125,36 @@
       "fr": "FR-007",
       "file": "scripts/talk/connect.sh",
       "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": "scripts/talk/watch.sh",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": "scripts/talk/tests/test_watch.sh",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": ".claude/commands/talk/connect.md",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": ".claude/commands/talk/new.md",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": "scripts/talk/connect.sh",
+      "ts": "2026-07-08T00:54:18.778Z"
     }
   ]
 }

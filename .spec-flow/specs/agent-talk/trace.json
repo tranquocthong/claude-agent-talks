@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-08T00:16:12.946Z",
+  "generatedAt": "2026-07-08T00:54:18.833Z",
   "nodes": {
     "fr": [
       {
@@ -225,12 +225,12 @@
       {
         "id": "5",
         "title": "Implement message append handler with sequence numbering",
-        "status": "in-progress"
+        "status": "done"
       },
       {
         "id": "6",
         "title": "Build filesystem watcher with polling or OS-native events",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "7",
@@ -310,6 +310,12 @@
       },
       {
         "path": "scripts/talk/tests/test_agent_id.sh"
+      },
+      {
+        "path": "scripts/talk/watch.sh"
+      },
+      {
+        "path": "scripts/talk/tests/test_watch.sh"
       }
     ]
   },
@@ -670,6 +676,56 @@
       "type": "fr-file"
     },
     {
+      "from": "6",
+      "to": "scripts/talk/watch.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-008",
+      "to": "scripts/talk/watch.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "6",
+      "to": "scripts/talk/tests/test_watch.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-008",
+      "to": "scripts/talk/tests/test_watch.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "6",
+      "to": ".claude/commands/talk/connect.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-008",
+      "to": ".claude/commands/talk/connect.md",
+      "type": "fr-file"
+    },
+    {
+      "from": "6",
+      "to": ".claude/commands/talk/new.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-008",
+      "to": ".claude/commands/talk/new.md",
+      "type": "fr-file"
+    },
+    {
+      "from": "6",
+      "to": "scripts/talk/connect.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-008",
+      "to": "scripts/talk/connect.sh",
+      "type": "fr-file"
+    },
+    {
       "from": "FR-002",
       "to": "1",
       "type": "fr-task"
@@ -692,6 +748,11 @@
     {
       "from": "FR-007",
       "to": "5",
+      "type": "fr-task"
+    },
+    {
+      "from": "FR-008",
+      "to": "6",
       "type": "fr-task"
     }
   ]
