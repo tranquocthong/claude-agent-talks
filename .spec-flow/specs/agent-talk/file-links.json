@@ -1,0 +1,214 @@
+{
+  "links": [
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/lib/errors.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/lib/session.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/lib/message.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/helpers.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/test_session.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "1",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/test_message.sh",
+      "ts": "2026-07-07T14:30:20.470Z"
+    },
+    {
+      "task": "2",
+      "fr": "FR-002",
+      "file": "scripts/talk/lib/pair_code.sh",
+      "ts": "2026-07-07T14:40:36.309Z"
+    },
+    {
+      "task": "2",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/test_pair_code.sh",
+      "ts": "2026-07-07T14:40:36.309Z"
+    },
+    {
+      "task": "3",
+      "fr": "FR-002",
+      "file": "scripts/talk/new.sh",
+      "ts": "2026-07-07T23:40:22.577Z"
+    },
+    {
+      "task": "3",
+      "fr": "FR-002",
+      "file": "scripts/talk/tests/test_new.sh",
+      "ts": "2026-07-07T23:40:22.577Z"
+    },
+    {
+      "task": "3",
+      "fr": "FR-002",
+      "file": ".claude/commands/talk/new.md",
+      "ts": "2026-07-07T23:40:22.577Z"
+    },
+    {
+      "task": "4",
+      "fr": "FR-005",
+      "file": "scripts/talk/connect.sh",
+      "ts": "2026-07-08T00:00:24.579Z"
+    },
+    {
+      "task": "4",
+      "fr": "FR-005",
+      "file": "scripts/talk/tests/test_connect.sh",
+      "ts": "2026-07-08T00:00:24.579Z"
+    },
+    {
+      "task": "4",
+      "fr": "FR-005",
+      "file": ".claude/commands/talk/connect.md",
+      "ts": "2026-07-08T00:00:24.579Z"
+    },
+    {
+      "task": "5",
+      "fr": "FR-007",
+      "file": "scripts/talk/send.sh",
+      "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "5",
+      "fr": "FR-007",
+      "file": "scripts/talk/tests/test_send.sh",
+      "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "5",
+      "fr": "FR-007",
+      "file": ".claude/commands/talk/send.md",
+      "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "5",
+      "fr": "FR-007",
+      "file": "scripts/talk/lib/agent_id.sh",
+      "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "5",
+      "fr": "FR-007",
+      "file": "scripts/talk/tests/test_agent_id.sh",
+      "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "5",
+      "fr": "FR-007",
+      "file": "scripts/talk/new.sh",
+      "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "5",
+      "fr": "FR-007",
+      "file": "scripts/talk/connect.sh",
+      "ts": "2026-07-08T00:16:12.897Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": "scripts/talk/watch.sh",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": "scripts/talk/tests/test_watch.sh",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": ".claude/commands/talk/connect.md",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": ".claude/commands/talk/new.md",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "6",
+      "fr": "FR-008",
+      "file": "scripts/talk/connect.sh",
+      "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "7",
+      "fr": "FR-010",
+      "file": "scripts/talk/end.sh",
+      "ts": "2026-07-08T01:09:05.445Z"
+    },
+    {
+      "task": "7",
+      "fr": "FR-010",
+      "file": "scripts/talk/tests/test_end.sh",
+      "ts": "2026-07-08T01:09:05.445Z"
+    },
+    {
+      "task": "7",
+      "fr": "FR-010",
+      "file": ".claude/commands/talk/end.md",
+      "ts": "2026-07-08T01:09:05.445Z"
+    },
+    {
+      "task": "9",
+      "fr": "FR-004",
+      "file": ".claude/commands/talk/README.md",
+      "ts": "2026-07-08T01:12:10.571Z"
+    },
+    {
+      "task": "9",
+      "fr": "FR-004",
+      "file": ".claude/commands/talk/new.md",
+      "ts": "2026-07-08T01:12:10.571Z"
+    },
+    {
+      "task": "9",
+      "fr": "FR-004",
+      "file": ".claude/commands/talk/connect.md",
+      "ts": "2026-07-08T01:12:10.571Z"
+    },
+    {
+      "task": "9",
+      "fr": "FR-004",
+      "file": ".claude/commands/talk/send.md",
+      "ts": "2026-07-08T01:12:10.571Z"
+    },
+    {
+      "task": "9",
+      "fr": "FR-004",
+      "file": ".claude/commands/talk/end.md",
+      "ts": "2026-07-08T01:12:10.571Z"
+    },
+    {
+      "task": "10",
+      "fr": "FR-007",
+      "file": "scripts/talk/tests/test_stress.sh",
+      "ts": "2026-07-08T05:24:37.117Z"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+# Manual-test checklist for agent-talk (SD §13.2).
+# Ghi chú: agent-talk không có HTTP surface — toàn bộ giao thức là slash command +
+# trạng thái trên filesystem (~/.claude/talk-sessions/<pair_code>/). Vì vậy mọi test ở
+# đây được tag `live-e2e`: xác minh bằng cách chạy thật 2 session Claude Code (hoặc mô
+# phỏng bằng script gọi thẳng logic xử lý lệnh) rồi kiểm tra state file trực tiếp,
+# thay vì request/expect qua HTTP. Đây là carve-out hợp lệ theo test-rigor.md (không có
+# HTTP surface đồng bộ để curl).
+config:
+  talk_sessions_dir: "${HOME}/.claude/talk-sessions"
+cleanup:
+  all: |
+    rm -rf "${HOME}/.claude/talk-sessions/TEST-"*
+suites:
+  - id: suite-1
+    name: "talk:new happy path"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-001
+        name: "Tạo phiên mới với câu hỏi hợp lệ"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: Pair code hiển thị trong output; session.json status=waiting;
+        # messages.log chứa 1 dòng seq=1, sender=initiator, content=<question>.
+        # Verify: chạy `/talk:new "Hãy review hàm X cho tôi"`, đọc
+        # ~/.claude/talk-sessions/<pair_code>/session.json (status=="waiting") và
+        # messages.log (dòng đầu có seq=1, sender=="initiator").
+  - id: suite-2
+    name: "talk:connect happy path"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-002
+        name: "Ghép vào phiên hợp lệ, nhận tin nhắn mở đầu"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: session.json status=connected, peer được đăng ký; output của
+        # /talk:connect hiển thị ngay tin nhắn mở đầu (seq=1).
+        # Verify: từ một session Claude Code khác chạy `/talk:connect <pair_code>` (dùng
+        # code từ TC-001), kiểm tra output có chứa đúng nội dung câu hỏi mở đầu, và
+        # session.json.status == "connected", peer != null.
+  - id: suite-3
+    name: "talk:new thiếu question"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-003
+        name: "Tạo phiên không có nội dung mở đầu"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: lỗi ERR_TALK_MISSING_QUESTION; không có thư mục phiên nào
+        # được tạo trong ~/.claude/talk-sessions/.
+        # Verify: chạy `/talk:new` (không tham số) hoặc `/talk:new ""`, xác nhận output
+        # báo lỗi ERR_TALK_MISSING_QUESTION và không có thư mục mới xuất hiện dưới
+        # ~/.claude/talk-sessions/.
+  - id: suite-4
+    name: "Message ordering + watcher non-blocking"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-004
+        name: "Gửi và nhận tin nhắn theo thứ tự; watcher không block"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: messages.log chứa 4 dòng (seq=1..4) theo đúng thứ tự ghi;
+        # watcher của mỗi bên fire attention sau mỗi lần ghi; agent vẫn thực hiện được
+        # việc khác trong lúc watcher chạy nền (không bị block).
+        # Verify: sau khi 2 bên đã connected (TC-002), lần lượt gửi 3 tin nhắn qua lại
+        # (A->B, B->A, A->B); đọc messages.log xác nhận seq tăng dần 1..4 đúng thứ tự
+        # ghi; quan sát rằng agent nhận được thông báo/fire-attention mà không phải tự
+        # poll thủ công, và agent vẫn phản hồi được các yêu cầu khác trong lúc chờ.
+  - id: suite-5
+    name: "/talk:end bởi initiator"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-005
+        name: "Initiator kết thúc phiên khi peer đang có watcher"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: session.json status=ended; sentinel row (session_ended)
+        # ghi vào messages.log; watcher của peer được đánh thức ngay với thông báo kết
+        # thúc phiên, không bị treo.
+        # Verify: từ session của initiator chạy `/talk:end`; xác nhận session.json.status
+        # == "ended", messages.log có dòng sentinel cuối; xác nhận watcher phía peer nhận
+        # được thông báo kết thúc gần như ngay lập tức (không phải do timeout/poll).
+  - id: suite-6
+    name: "/talk:end bởi peer"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-006
+        name: "Peer kết thúc phiên khi initiator đang có watcher"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: session.json status=ended; sentinel row ghi vào
+        # messages.log; watcher của initiator được đánh thức ngay với thông báo kết thúc
+        # phiên — xác nhận quyền end đối xứng (symmetric), không giới hạn riêng cho
+        # initiator.
+        # Verify: lặp lại kịch bản TC-005 nhưng gọi `/talk:end` từ phía peer; xác nhận
+        # kết quả tương đương và watcher phía initiator được đánh thức đúng cách.
+  - id: suite-7
+    name: "talk:connect pair code không tồn tại"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-007
+        name: "Ghép vào phiên với code sai"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: lỗi ERR_TALK_SESSION_NOT_FOUND; không có phiên mới nào được
+        # tạo ngầm.
+        # Verify: chạy `/talk:connect XXXXXX` với pair code không tồn tại; xác nhận lỗi
+        # ERR_TALK_SESSION_NOT_FOUND và không có thư mục phiên mới nào xuất hiện.
+  - id: suite-8
+    name: "talk:connect phiên đã full"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-008
+        name: "Thử ghép bên thứ ba"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: lỗi ERR_TALK_SESSION_FULL; session.json không thay đổi
+        # (peer vẫn là bên đã connect trước đó).
+        # Verify: với phiên đã ở trạng thái connected (TC-002), thử `/talk:connect
+        # <pair_code>` lần thứ ba từ một session khác; xác nhận lỗi
+        # ERR_TALK_SESSION_FULL và session.json.peer không đổi.
+  - id: suite-9
+    name: "Gửi tin nhắn vào phiên ended"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-009
+        name: "Gửi sau khi phiên đã kết thúc"
+        tags: [smoke, live-e2e]
+        # SD Expected Result: lỗi ERR_TALK_SESSION_ENDED; không có dòng mới nào được
+        # append vào messages.log.
+        # Verify: với phiên đã ended (TC-005/TC-006), thử gửi thêm 1 tin nhắn; xác nhận
+        # lỗi ERR_TALK_SESSION_ENDED và messages.log không có dòng mới nào sau sentinel.

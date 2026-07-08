@@ -30,3 +30,10 @@ node_modules/
 !.spec-flow/**
 !.taskmaster/
 !.taskmaster/**
+
+# .claude/commands/ holds real project slash commands (e.g. agent-talk's
+# /talk:* skill) — scoped negation only; settings.local.json, session data,
+# and project-profile.json stay ignored via their own global patterns.
+!.claude/
+!.claude/commands/
+!.claude/commands/**
