@@ -155,6 +155,24 @@
       "fr": "FR-008",
       "file": "scripts/talk/connect.sh",
       "ts": "2026-07-08T00:54:18.778Z"
+    },
+    {
+      "task": "7",
+      "fr": "FR-010",
+      "file": "scripts/talk/end.sh",
+      "ts": "2026-07-08T01:09:05.445Z"
+    },
+    {
+      "task": "7",
+      "fr": "FR-010",
+      "file": "scripts/talk/tests/test_end.sh",
+      "ts": "2026-07-08T01:09:05.445Z"
+    },
+    {
+      "task": "7",
+      "fr": "FR-010",
+      "file": ".claude/commands/talk/end.md",
+      "ts": "2026-07-08T01:09:05.445Z"
     }
   ]
 }

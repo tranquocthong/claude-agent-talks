@@ -394,19 +394,67 @@
         "id": "7",
         "title": "Build /talk:end command handler with sentinel row",
         "description": "Implement the /talk:end slash command that transitions session to ended state, writes sentinel row, and wakes peer watcher",
-        "details": "Create .claude/commands/talk/end.md markdown prompt file that instructs the agent to invoke scripts/talk/end.sh via Bash tool. The end.sh script should: (1) Accept argument $1=pair_code. (2) Read session.json using jq to check current status: 'jq -r .status session.json'. If status already 'ended' → output friendly message to stdout 'Session already ended by peer' and exit 0 (idempotent, not an error). (3) Atomic update session.json: use atomic_write_session_json() to set status='ended' while preserving other fields. (4) Determine next sequence_number same as task 5: read last line of messages.log, parse seq, increment. (5) Append sentinel row to messages.log using append_message() with type='session_ended': construct JSON with session_id=$1, type='session_ended', timestamp (ISO8601), content=null, sequence_number=$seq_num, sender=$2 (caller's role: initiator or peer). (6) Optionally kill local watcher process if tracked (store watcher PID in temp file, read and kill here), or rely on watcher self-destructing when it reads sentinel. (7) Output confirmation to stdout: 'echo \"Session ended.\"'. Exit 0. Peer watcher will detect sentinel via filesystem event and self-destruct automatically (task 6 handles detection). The .md file explains symmetric end capability (both sides can call).",
-        "testStrategy": "Manual live-e2e test TC-005 in CHECKLIST.yaml: from initiator session, run /talk:end, verify session.json status='ended', verify messages.log has sentinel row (type='session_ended'), verify peer watcher receives termination notification quickly (<1s). Repeat test TC-006 from peer side, confirm symmetric behavior. Shell unit tests: validate idempotent behavior by calling end.sh twice on same session, verify sentinel row format with jq. Integration test: race condition test where both sides call /talk:end simultaneously (run two end.sh processes in parallel with '&'), verify both succeed, verify only one or two sentinel rows written (acceptable), verify session.json shows ended (first write wins on atomic update).",
-        "priority": "high",
+        "status": "done",
         "dependencies": [
           "1",
           "5",
           "6"
         ],
-        "status": "pending",
-        "subtasks": [],
+        "priority": "high",
+        "details": "Create .claude/commands/talk/end.md markdown prompt file that instructs the agent to: (1) Invoke scripts/talk/end.sh via Bash tool with $1=pair_code (no other arguments per SD §9.1 command table). (2) AFTER successful end.sh exit 0, call TaskStop on its own watcher's Monitor task ID if the agent started one earlier in this conversation. The end.sh script should: (1) Accept only $1=pair_code argument. (2) Read session.json using jq to check current status: 'jq -r .status session.json'. If status already 'ended' → output friendly message to stdout 'Session already ended by peer' and exit 0 (idempotent, not an error). (3) Atomic update session.json: use atomic_write_session_json() to set status='ended' while preserving other fields. (4) Determine sender role via get_stable_agent_id() from scripts/talk/lib/agent_id.sh, compare result against session.json's initiator/peer fields to self-identify as 'initiator' or 'peer' — exactly the same pattern as send.sh (scripts/talk/send.sh:109-126). Do NOT accept sender as an explicit argument. (5) Determine next sequence_number same as task 5: read last line of messages.log, parse seq, increment. (6) Append sentinel row to messages.log using append_message() with type='session_ended': construct JSON with session_id=$1, type='session_ended', timestamp (ISO8601), content=null, sequence_number=$seq_num, sender=<self-determined-role>. (7) Output confirmation to stdout per SD §9.2: 'Phiên chat <pair_code> đã kết thúc.' Exit 0. Peer watcher will detect sentinel via filesystem event and self-destruct automatically (task 6 handles detection). The .md file explains symmetric end capability (both sides can call). IMPORTANT: end.sh does NOT kill/manage watcher processes directly — the watcher for THIS agent's own side (if running) is managed by the agent itself via Monitor tool TaskStop (documented in end.md instructions, not shell logic). The PEER's watcher self-terminates on its own when it detects the sentinel row through watch.sh (task 6).\n<info added on 2026-07-08T01:07:57.353Z>\nImplemented successfully. FR-010 (symmetric end capability) verified: both initiator and peer can call /talk:end via self-determined sender role using get_stable_agent_id() + session.json comparison (scripts/talk/end.sh:79-95, identical pattern to send.sh:109-126). FR-011 (graceful shutdown flow) verified: session.json atomically transitions status to 'ended' (preserving created_at/pair_code/initiator/peer via read-modify-write), sentinel row appended with type='session_ended', content=null, sender=<self-determined-role>, sequence_number=<next>, watch.sh detects sentinel and self-exits (task 6 integration confirmed). Idempotency enforced: second /talk:end call outputs 'Phiên chat đã được kết thúc trước đó.' and exits 0 without duplicate sentinel (scripts/talk/end.sh:50-55). Race condition mitigation: status re-read immediately before atomic mv operation (TOCTOU pattern from connect.sh, scripts/talk/end.sh:96-120). Test coverage: 28 TAP assertions in scripts/talk/tests/test_end.sh (RED→GREEN TDD cycle confirmed, zero regressions across 8 existing suites = 175 total assertions). Live smoke test with session n9me4y: first call wrote sentinel seq=2 sender=initiator, second call hit idempotent path with friendly Vietnamese message, messages.log line count stable at 2. Error path: unrecognized caller (agent ID not matching initiator/peer) exits 1 without log append, mirroring send.sh behavior. Files: scripts/talk/end.sh (main handler), scripts/talk/tests/test_end.sh (test suite), .claude/commands/talk/end.md (slash-command registration with TaskStop instructions for local watcher cleanup post-exit). Subtasks 1-4 completed per specification.\n</info added on 2026-07-08T01:07:57.353Z>",
+        "testStrategy": "Manual live-e2e test TC-005 in CHECKLIST.yaml: from initiator session, run /talk:end, verify session.json status='ended', verify messages.log has sentinel row (type='session_ended', sender='initiator'), verify peer watcher receives termination notification quickly (<1s). Repeat test TC-006 from peer side, confirm symmetric behavior with sender='peer'. Shell unit tests: validate idempotent behavior by calling end.sh twice on same session, verify sentinel row format with jq, verify sender field is correctly self-determined (test with _TALK_CALLER_PID env var override matching initiator/peer fields in session.json). Integration test: race condition test where both sides call /talk:end simultaneously (run two end.sh processes in parallel with '&'), verify both succeed, verify sentinel rows have correct sender fields, verify session.json shows ended (first write wins on atomic update). Verify agent can call TaskStop on its own watcher task ID after end.sh succeeds (mock test or manual verification).",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement session state validation and idempotency check",
+            "description": "Create end.sh script skeleton and implement session validation logic that reads session.json, checks current status, and handles already-ended sessions gracefully",
+            "dependencies": [],
+            "details": "Create scripts/talk/end.sh with executable permissions. Implement argument parsing to accept $1=pair_code only (reject if missing, exit 1 with error). Add session directory existence check using 'test -d ~/.claude/talk-sessions/$pair_code' (exit 1 if not found). Read current status from session.json using 'jq -r .status session.json'. If status is already 'ended', output friendly message to stdout: 'Session already ended by peer' and exit 0 (idempotent behavior, not an error). This ensures both agents can call /talk:end without conflicts. Source required library functions from scripts/talk/lib/session.sh for session path resolution.",
+            "status": "pending",
+            "testStrategy": "Shell unit test: create test session with status='ended', invoke end.sh with pair_code, verify exit 0 and stdout contains 'already ended' message. Test missing pair_code argument → verify exit 1. Test non-existent session directory → verify exit 1 with appropriate error.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement atomic session.json status update to 'ended'",
+            "description": "Add atomic session status transition logic that updates session.json from 'connected' or 'waiting' to 'ended' while preserving all other fields",
+            "dependencies": [
+              1
+            ],
+            "details": "In end.sh, after validation passes (status not already 'ended'), use atomic_write_session_json() function from scripts/talk/lib/session.sh to update status field to 'ended' while preserving initiator, peer, created_at, and all other existing fields. Read current session.json content using jq, modify only the status field using 'jq \".status = \\\"ended\\\"\"', then write atomically via temp file + mv pattern (atomic_write_session_json should handle this). This prevents race conditions when both agents call /talk:end simultaneously - first write wins, second call hits idempotency check from subtask 1. Handle jq errors gracefully (exit 1 if atomic write fails).",
+            "status": "pending",
+            "testStrategy": "Shell unit test: create test session with status='connected', invoke end.sh, verify session.json status changed to 'ended' and all other fields (initiator, peer, created_at) remain unchanged. Test concurrent execution: run two end.sh processes simultaneously on same session, verify both exit successfully (one via update, one via idempotency check).",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Append sentinel row to messages.log with proper metadata",
+            "description": "Implement sentinel message write logic that determines sender role, calculates next sequence number, and appends session_ended event to messages.log",
+            "dependencies": [
+              2
+            ],
+            "details": "In end.sh, after atomic status update succeeds: (1) Source scripts/talk/lib/agent_id.sh and call get_stable_agent_id() to determine this agent's stable identity. (2) Read session.json fields 'initiator' and 'peer' using jq, compare against stable agent ID to self-determine sender role as either 'initiator' or 'peer' (same pattern as send.sh:109-126). (3) Calculate next sequence_number: read last line of messages.log using 'tail -n1', parse sequence_number field with jq -r, increment by 1 (handle empty log case: seq=1). (4) Call append_message() from scripts/talk/lib/message.sh with: session_id=$pair_code, type='session_ended', timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ), content=null, sequence_number=$calculated_seq, sender=$determined_role. (5) Output confirmation to stdout per SD §9.2: 'Phiên chat <pair_code> đã kết thúc.' Exit 0.",
+            "status": "pending",
+            "testStrategy": "Shell unit test: create test session with 3 existing messages (seq 1-3), invoke end.sh as 'peer' role, verify messages.log line 4 has: type='session_ended', sequence_number=4, sender='peer', content=null, valid ISO8601 timestamp. Verify stdout contains Vietnamese confirmation message. Test empty messages.log case → verify seq=1 for sentinel row.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Create end.md command registration with watcher cleanup instructions",
+            "description": "Create .claude/commands/talk/end.md markdown prompt file that instructs Claude agent to invoke end.sh and optionally stop its own watcher task",
+            "dependencies": [
+              3
+            ],
+            "details": "Create .claude/commands/talk/end.md with proper markdown formatting. Content should instruct the agent to: (1) Parse <pair_code> argument from user's /talk:end invocation (validate non-empty). (2) Invoke scripts/talk/end.sh via Bash tool with single argument: $1=pair_code. (3) Display the script's stdout output to user (confirmation message). (4) AFTER successful end.sh exit 0, check if this agent previously started a watcher Monitor task in current conversation (look for task ID stored in conversation context or memory). If watcher task ID exists, call TaskStop tool on that Monitor task to gracefully terminate the local watcher. (5) Explain symmetric capability: both initiator and peer can call /talk:end, whichever calls first transitions session to ended state. Include usage examples: '/talk:end abc123'. Document expected output and error scenarios (session not found, already ended). Note: end.sh does NOT manage peer's watcher - peer watcher self-destructs automatically via task 6 sentinel detection.",
+            "status": "pending",
+            "testStrategy": "Manual live-e2e test TC-005 in CHECKLIST.yaml: from initiator session with active watcher, run /talk:end <pair_code>, verify session.json status='ended', verify messages.log contains sentinel row (type='session_ended', sender='initiator'), verify watcher Monitor task stopped (no longer in /tasks output). Test TC-006: repeat from peer side, verify peer can also end session successfully. Test race condition: both agents call /talk:end simultaneously, verify both succeed without errors.",
+            "parentId": "undefined"
+          }
+        ],
         "complexity": 5,
         "recommendedSubtasks": 4,
-        "expansionPrompt": "Break down /talk:end into: (1) Session state validation (read session.json, check if already 'ended' for idempotent behavior, inform user gracefully), (2) Atomic session.json status update to 'ended', (3) Sentinel row append to messages.log (type='session_ended', content=null, proper sequence_number, timestamp, sender), (4) Local watcher cleanup (close file handles, remove event listeners, exit watch loop) and command registration. Ensure both initiator and peer can call this command (symmetric). Handle race condition when both sides call /talk:end simultaneously (both should succeed, first write wins)."
+        "expansionPrompt": "Break down /talk:end into: (1) Session state validation (read session.json, check if already 'ended' for idempotent behavior, inform user gracefully), (2) Atomic session.json status update to 'ended', (3) Sentinel row append to messages.log (type='session_ended', content=null, proper sequence_number, timestamp, sender), (4) Local watcher cleanup (close file handles, remove event listeners, exit watch loop) and command registration. Ensure both initiator and peer can call this command (symmetric). Handle race condition when both sides call /talk:end simultaneously (both should succeed, first write wins).",
+        "updatedAt": "2026-07-08T01:09:09.316Z"
       },
       {
         "id": "8",
@@ -465,9 +513,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-07-08T00:54:26.124Z",
+      "lastModified": "2026-07-08T01:09:09.334Z",
       "taskCount": 10,
-      "completedCount": 6,
+      "completedCount": 7,
       "tags": [
         "agent-talk"
       ]

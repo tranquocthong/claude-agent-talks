@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-08T00:54:18.833Z",
+  "generatedAt": "2026-07-08T01:09:05.519Z",
   "nodes": {
     "fr": [
       {
@@ -230,12 +230,12 @@
       {
         "id": "6",
         "title": "Build filesystem watcher with polling or OS-native events",
-        "status": "in-progress"
+        "status": "done"
       },
       {
         "id": "7",
         "title": "Build /talk:end command handler with sentinel row",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "8",
@@ -316,6 +316,15 @@
       },
       {
         "path": "scripts/talk/tests/test_watch.sh"
+      },
+      {
+        "path": "scripts/talk/end.sh"
+      },
+      {
+        "path": "scripts/talk/tests/test_end.sh"
+      },
+      {
+        "path": ".claude/commands/talk/end.md"
       }
     ]
   },
@@ -726,6 +735,36 @@
       "type": "fr-file"
     },
     {
+      "from": "7",
+      "to": "scripts/talk/end.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-010",
+      "to": "scripts/talk/end.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "7",
+      "to": "scripts/talk/tests/test_end.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-010",
+      "to": "scripts/talk/tests/test_end.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "7",
+      "to": ".claude/commands/talk/end.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-010",
+      "to": ".claude/commands/talk/end.md",
+      "type": "fr-file"
+    },
+    {
       "from": "FR-002",
       "to": "1",
       "type": "fr-task"
@@ -753,6 +792,11 @@
     {
       "from": "FR-008",
       "to": "6",
+      "type": "fr-task"
+    },
+    {
+      "from": "FR-010",
+      "to": "7",
       "type": "fr-task"
     }
   ]
