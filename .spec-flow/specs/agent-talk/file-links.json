@@ -65,6 +65,24 @@
       "fr": "FR-002",
       "file": ".claude/commands/talk/new.md",
       "ts": "2026-07-07T23:40:22.577Z"
+    },
+    {
+      "task": "4",
+      "fr": "FR-005",
+      "file": "scripts/talk/connect.sh",
+      "ts": "2026-07-08T00:00:24.579Z"
+    },
+    {
+      "task": "4",
+      "fr": "FR-005",
+      "file": "scripts/talk/tests/test_connect.sh",
+      "ts": "2026-07-08T00:00:24.579Z"
+    },
+    {
+      "task": "4",
+      "fr": "FR-005",
+      "file": ".claude/commands/talk/connect.md",
+      "ts": "2026-07-08T00:00:24.579Z"
     }
   ]
 }

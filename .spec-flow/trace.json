@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-07T23:40:22.629Z",
+  "generatedAt": "2026-07-08T00:00:24.635Z",
   "nodes": {
     "fr": [
       {
@@ -215,12 +215,12 @@
       {
         "id": "3",
         "title": "Build /talk:new command handler",
-        "status": "in-progress"
+        "status": "done"
       },
       {
         "id": "4",
         "title": "Build /talk:connect command handler",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "5",
@@ -286,6 +286,15 @@
       },
       {
         "path": ".claude/commands/talk/new.md"
+      },
+      {
+        "path": "scripts/talk/connect.sh"
+      },
+      {
+        "path": "scripts/talk/tests/test_connect.sh"
+      },
+      {
+        "path": ".claude/commands/talk/connect.md"
       }
     ]
   },
@@ -546,6 +555,36 @@
       "type": "fr-file"
     },
     {
+      "from": "4",
+      "to": "scripts/talk/connect.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-005",
+      "to": "scripts/talk/connect.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "4",
+      "to": "scripts/talk/tests/test_connect.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-005",
+      "to": "scripts/talk/tests/test_connect.sh",
+      "type": "fr-file"
+    },
+    {
+      "from": "4",
+      "to": ".claude/commands/talk/connect.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-005",
+      "to": ".claude/commands/talk/connect.md",
+      "type": "fr-file"
+    },
+    {
       "from": "FR-002",
       "to": "1",
       "type": "fr-task"
@@ -558,6 +597,11 @@
     {
       "from": "FR-002",
       "to": "3",
+      "type": "fr-task"
+    },
+    {
+      "from": "FR-005",
+      "to": "4",
       "type": "fr-task"
     }
   ]
