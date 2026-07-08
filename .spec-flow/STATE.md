@@ -1,25 +1,25 @@
 # STATE — agent-talk
 
-> Generated: 2026-07-08T00:00:31.344Z
+> Generated: 2026-07-08T00:16:20.360Z
 
 ## Position
 
 - Feature: **agent-talk**
-- Progress: 4/10 tasks done (40%)
-- Note: task #4 done — /talk:connect, TC-002/TC-007/TC-008 live-verified
+- Progress: 5/10 tasks done (50%)
+- Note: task #5 done — /talk:send + agent_id.sh stable-identity fix (replaces flawed $PPID approach), TC-004/TC-009 live-verified across separate Bash invocations
 
 ## Next Step
 
-- `/sf:phase agent-talk` — 6 pending · 0 wip.
+- `/sf:phase agent-talk` — 5 pending · 0 wip.
 
 ## Task Counts by Status
 
-  done: 4
-  pending: 6
+  done: 5
+  pending: 5
 
 ## Trace Coverage
 
-- FR: 15 · TC: 9 · Links: 61
+- FR: 15 · TC: 9 · Links: 76
 
 ## Blockers
 
@@ -27,4 +27,4 @@
 
 ## Last Activity
 
-- 2026-07-08T00:00:31.344Z — task #4 done — /talk:connect, TC-002/TC-007/TC-008 live-verified
+- 2026-07-08T00:16:20.360Z — task #5 done — /talk:send + agent_id.sh stable-identity fix (replaces flawed $PPID approach), TC-004/TC-009 live-verified across separate Bash invocations

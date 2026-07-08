@@ -50,6 +50,7 @@ LIB_DIR="$SCRIPT_DIR/lib"
 . "$LIB_DIR/errors.sh"
 . "$LIB_DIR/session.sh"
 . "$LIB_DIR/message.sh"
+. "$LIB_DIR/agent_id.sh"
 
 # ---------------------------------------------------------------------------
 # Validate argument: <pair_code> is required (usage error, not a domain error).
@@ -149,12 +150,12 @@ if [ "$recheck_status" != "waiting" ]; then
     esac
 fi
 
-# Use the PARENT process PID ($PPID), NOT $$ — mirrors the fix in new.sh.
-# $PPID is the long-lived `claude` CLI process for this session/terminal and
-# stays stable across every future Bash tool call within it, so task 5
-# (/talk:send) can compare its own $PPID against session.json's
-# initiator/peer fields to self-identify its sender role.
-peer="$PPID"
+# Use get_stable_agent_id() (agent_id.sh), NOT $$ or a bare $PPID — mirrors
+# the fix in new.sh. It walks up to the long-lived `claude` CLI process for
+# this session/terminal, which stays stable across every future Bash tool
+# call within it, so send.sh can compare its own stable id against
+# session.json's initiator/peer fields to self-identify its sender role.
+peer="$(get_stable_agent_id)"
 
 # ---------------------------------------------------------------------------
 # Atomic update: write status=connected, peer=<peer_id> while preserving all
