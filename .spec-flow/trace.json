@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-08T01:12:10.623Z",
+  "generatedAt": "2026-07-08T05:24:37.199Z",
   "nodes": {
     "fr": [
       {
@@ -245,12 +245,12 @@
       {
         "id": "9",
         "title": "Create slash command registration and skill manifest",
-        "status": "in-progress"
+        "status": "done"
       },
       {
         "id": "10",
         "title": "Write comprehensive test suite covering all critical test cases (TC-001 through TC-009)",
-        "status": "pending"
+        "status": "in-progress"
       }
     ],
     "files": [
@@ -328,6 +328,9 @@
       },
       {
         "path": ".claude/commands/talk/README.md"
+      },
+      {
+        "path": "scripts/talk/tests/test_stress.sh"
       }
     ]
   },
@@ -818,6 +821,16 @@
       "type": "fr-file"
     },
     {
+      "from": "10",
+      "to": "scripts/talk/tests/test_stress.sh",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-007",
+      "to": "scripts/talk/tests/test_stress.sh",
+      "type": "fr-file"
+    },
+    {
       "from": "FR-002",
       "to": "1",
       "type": "fr-task"
@@ -855,6 +868,11 @@
     {
       "from": "FR-004",
       "to": "9",
+      "type": "fr-task"
+    },
+    {
+      "from": "FR-007",
+      "to": "10",
       "type": "fr-task"
     }
   ]

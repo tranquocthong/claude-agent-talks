@@ -1,25 +1,24 @@
 # STATE — agent-talk
 
-> Generated: 2026-07-08T01:12:34.661Z
+> Generated: 2026-07-08T05:24:52.395Z
 
 ## Position
 
 - Feature: **agent-talk**
-- Progress: 9/10 tasks done (90%)
-- Note: task #9 done — 4 command .md files already existed/discoverable, added README.md overview linking SD/CONTEXT/CHECKLIST
+- Progress: 10/10 tasks done (100%)
+- Note: task #10 done — stress tests (25 concurrent sessions, message burst, permission errors, concurrent connect race), 191/191 assertions across 10 suites, 10/10 tasks complete
 
 ## Next Step
 
-- `/sf:phase agent-talk` — 1 pending · 0 wip.
+- Done — `/sf:manual-test agent-talk` (runs smoke + regression + records VERIFICATION).
 
 ## Task Counts by Status
 
-  done: 9
-  pending: 1
+  done: 10
 
 ## Trace Coverage
 
-- FR: 15 · TC: 9 · Links: 105
+- FR: 15 · TC: 9 · Links: 108
 
 ## Blockers
 
@@ -27,4 +26,4 @@
 
 ## Last Activity
 
-- 2026-07-08T01:12:34.661Z — task #9 done — 4 command .md files already existed/discoverable, added README.md overview linking SD/CONTEXT/CHECKLIST
+- 2026-07-08T05:24:52.395Z — task #10 done — stress tests (25 concurrent sessions, message burst, permission errors, concurrent connect race), 191/191 assertions across 10 suites, 10/10 tasks complete
