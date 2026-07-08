@@ -149,8 +149,12 @@ if [ "$recheck_status" != "waiting" ]; then
     esac
 fi
 
-# Use the current process PID as the peer agent identifier (mirrors new.sh).
-peer="$$"
+# Use the PARENT process PID ($PPID), NOT $$ — mirrors the fix in new.sh.
+# $PPID is the long-lived `claude` CLI process for this session/terminal and
+# stays stable across every future Bash tool call within it, so task 5
+# (/talk:send) can compare its own $PPID against session.json's
+# initiator/peer fields to self-identify its sender role.
+peer="$PPID"
 
 # ---------------------------------------------------------------------------
 # Atomic update: write status=connected, peer=<peer_id> while preserving all

@@ -71,10 +71,16 @@ session_dir="$(create_session_dir "$pair_code")" || {
 # Derive the message log path so it can be stored in session.json.
 message_log_path="${session_dir}/messages.log"
 
-# Use the current process PID as the initiator agent identifier.
-# This is consistent with the "agent identifier" contract in session.sh:
-# any non-empty opaque string is valid; PID is unique per invocation.
-initiator="$$"
+# Use the PARENT process PID ($PPID) as the initiator agent identifier, NOT
+# $$ (this script's own PID). $$ is unique per invocation and would change on
+# every future /talk:send call from the same Claude Code session, making it
+# useless for later self-identification (task 5 needs to compare "am I the
+# initiator or the peer?" across separate script invocations). $PPID is the
+# long-lived `claude` CLI process for this session/terminal and stays stable
+# across every Bash tool call made within it — verified empirically stable
+# across repeated invocations. Any non-empty opaque string is a valid agent
+# identifier per session.sh's contract.
+initiator="$PPID"
 
 # ---------------------------------------------------------------------------
 # Atomic write session.json with status=waiting (FR-002).
