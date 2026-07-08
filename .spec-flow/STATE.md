@@ -1,25 +1,25 @@
 # STATE — agent-talk
 
-> Generated: 2026-07-08T01:09:14.341Z
+> Generated: 2026-07-08T01:12:34.661Z
 
 ## Position
 
 - Feature: **agent-talk**
-- Progress: 7/10 tasks done (70%)
-- Note: task #7 done — /talk:end, full E2E (new->connect-watch->send->end) live-verified with real Monitor tool, watcher self-terminated cleanly
+- Progress: 9/10 tasks done (90%)
+- Note: task #9 done — 4 command .md files already existed/discoverable, added README.md overview linking SD/CONTEXT/CHECKLIST
 
 ## Next Step
 
-- `/sf:phase agent-talk` — 3 pending · 0 wip.
+- `/sf:phase agent-talk` — 1 pending · 0 wip.
 
 ## Task Counts by Status
 
-  done: 7
-  pending: 3
+  done: 9
+  pending: 1
 
 ## Trace Coverage
 
-- FR: 15 · TC: 9 · Links: 94
+- FR: 15 · TC: 9 · Links: 105
 
 ## Blockers
 
@@ -27,4 +27,4 @@
 
 ## Last Activity
 
-- 2026-07-08T01:09:14.341Z — task #7 done — /talk:end, full E2E (new->connect-watch->send->end) live-verified with real Monitor tool, watcher self-terminated cleanly
+- 2026-07-08T01:12:34.661Z — task #9 done — 4 command .md files already existed/discoverable, added README.md overview linking SD/CONTEXT/CHECKLIST

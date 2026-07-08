@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
   "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-08T01:09:05.519Z",
+  "generatedAt": "2026-07-08T01:12:10.623Z",
   "nodes": {
     "fr": [
       {
@@ -235,17 +235,17 @@
       {
         "id": "7",
         "title": "Build /talk:end command handler with sentinel row",
-        "status": "in-progress"
+        "status": "done"
       },
       {
         "id": "8",
         "title": "Implement error code enum and user-friendly error messages",
-        "status": "pending"
+        "status": "done"
       },
       {
         "id": "9",
         "title": "Create slash command registration and skill manifest",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "10",
@@ -325,6 +325,9 @@
       },
       {
         "path": ".claude/commands/talk/end.md"
+      },
+      {
+        "path": ".claude/commands/talk/README.md"
       }
     ]
   },
@@ -765,6 +768,56 @@
       "type": "fr-file"
     },
     {
+      "from": "9",
+      "to": ".claude/commands/talk/README.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-004",
+      "to": ".claude/commands/talk/README.md",
+      "type": "fr-file"
+    },
+    {
+      "from": "9",
+      "to": ".claude/commands/talk/new.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-004",
+      "to": ".claude/commands/talk/new.md",
+      "type": "fr-file"
+    },
+    {
+      "from": "9",
+      "to": ".claude/commands/talk/connect.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-004",
+      "to": ".claude/commands/talk/connect.md",
+      "type": "fr-file"
+    },
+    {
+      "from": "9",
+      "to": ".claude/commands/talk/send.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-004",
+      "to": ".claude/commands/talk/send.md",
+      "type": "fr-file"
+    },
+    {
+      "from": "9",
+      "to": ".claude/commands/talk/end.md",
+      "type": "task-file"
+    },
+    {
+      "from": "FR-004",
+      "to": ".claude/commands/talk/end.md",
+      "type": "fr-file"
+    },
+    {
       "from": "FR-002",
       "to": "1",
       "type": "fr-task"
@@ -797,6 +850,11 @@
     {
       "from": "FR-010",
       "to": "7",
+      "type": "fr-task"
+    },
+    {
+      "from": "FR-004",
+      "to": "9",
       "type": "fr-task"
     }
   ]
