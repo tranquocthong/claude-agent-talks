@@ -121,3 +121,22 @@ suites:
         # append vào messages.log.
         # Verify: với phiên đã ended (TC-005/TC-006), thử gửi thêm 1 tin nhắn; xác nhận
         # lỗi ERR_TALK_SESSION_ENDED và messages.log không có dòng mới nào sau sentinel.
+  - id: suite-bug-001
+    name: "bug-001: race condition in append_message() sequence numbering"
+    tags: [regression]
+    tests:
+      - id: bug-001
+        name: "20 genuinely concurrent send.sh calls must not produce duplicate sequence_number"
+        tags: [regression, live-e2e]
+        # Discovered live 2026-07-08 during real two-session dogfooding (not a
+        # scaffold placeholder). Root cause: append_message() (lib/message.sh)
+        # reads the last line's sequence_number, increments it, then appends —
+        # as separate steps with no lock around the read+increment portion
+        # (only the final write was ever wrapped in flock). Under genuine
+        # concurrent writers this produces duplicate/non-contiguous
+        # sequence_number values, which could cause watch.sh to skip a message
+        # (it detects new lines via sequence_number > last_seen).
+        # Verify: scripts/talk/tests/test_bug_001.sh — creates a session, fires
+        # 20 concurrent send.sh calls (no stagger), asserts messages.log ends
+        # up with exactly 21 lines, all valid JSON, and sequence_number values
+        # forming a clean contiguous 1..21 run (no duplicates, no gaps).
