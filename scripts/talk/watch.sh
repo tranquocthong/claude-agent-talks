@@ -6,7 +6,7 @@
 # Designed to be invoked by the Claude Code Monitor tool, which feeds each
 # stdout line to the calling agent as a separate notification.
 #
-# Usage:  watch.sh <pair_code> [<start_seq>]
+# Usage:  watch.sh <pair_code> [<start_seq>] [<own_role>]
 #
 # Arguments:
 #   pair_code — session identifier (required); must match an existing session
@@ -14,6 +14,14 @@
 #   start_seq — only emit messages with sequence_number > start_seq (default 0;
 #               must be a non-negative integer).  Pass 1 after /talk:connect or
 #               /talk:new so the opening message (seq=1) is not re-emitted.
+#   own_role  — optional: "initiator" or "peer", identifying which side is
+#               running this watcher. When set, messages whose sender equals
+#               own_role are NOT emitted to stdout (the caller already knows
+#               its own outgoing content — re-delivering it as a notification
+#               burns context tokens for no benefit). The sequence pointer
+#               still advances past self-authored messages so they are not
+#               re-evaluated on every poll. Omit (or pass "") to disable
+#               filtering and emit every message regardless of sender.
 #
 # stdout format (one line per event — Monitor tool receives each as a notification):
 #   Normal message : [<sender>] <content>
@@ -75,10 +83,11 @@ trap 'exit 0' TERM INT
 # ---------------------------------------------------------------------------
 pair_code="${1:-}"
 start_seq="${2:-0}"
+own_role="${3:-}"
 
 if [ -z "$pair_code" ]; then
     printf 'watch.sh: pair_code is required\n' >&2
-    printf 'Usage: watch.sh <pair_code> [<start_seq>]\n' >&2
+    printf 'Usage: watch.sh <pair_code> [<start_seq>] [<own_role>]\n' >&2
     exit 1
 fi
 
@@ -86,6 +95,15 @@ fi
 case "$start_seq" in
     ''|*[!0-9]*)
         printf 'watch.sh: start_seq must be a non-negative integer, got "%s"\n' "$start_seq" >&2
+        exit 1
+        ;;
+esac
+
+# own_role, if given, must be "initiator" or "peer"
+case "$own_role" in
+    ''|initiator|peer) ;;
+    *)
+        printf 'watch.sh: own_role must be "initiator" or "peer", got "%s"\n' "$own_role" >&2
         exit 1
         ;;
 esac
@@ -110,8 +128,8 @@ elif command -v inotifywait > /dev/null 2>&1; then
 else
     WATCH_STRATEGY="poll"
 fi
-printf 'watch.sh: strategy="%s" pair_code="%s" start_seq=%s\n' \
-    "$WATCH_STRATEGY" "$pair_code" "$start_seq" >&2
+printf 'watch.sh: strategy="%s" pair_code="%s" start_seq=%s own_role="%s"\n' \
+    "$WATCH_STRATEGY" "$pair_code" "$start_seq" "$own_role" >&2
 
 # ---------------------------------------------------------------------------
 # State variables (global; updated by _process_new_lines)
@@ -217,6 +235,16 @@ _process_new_lines() {
         # Normal message: emit one stdout line per message (SD §10.8, FR-008)
         local sender content
         sender=$(printf '%s' "$raw_line" | /usr/bin/jq -r '.sender // "unknown"' 2>/dev/null)
+
+        # Self-echo filter: skip messages authored by this same side. The
+        # caller already knows what it just sent — re-delivering it as a
+        # notification is pure noise and burns context tokens for nothing.
+        # Still advance last_seq so this line isn't re-evaluated every poll.
+        if [ -n "$own_role" ] && [ "$sender" = "$own_role" ]; then
+            last_seq="$seq_num"
+            continue
+        fi
+
         content=$(printf '%s' "$raw_line" | /usr/bin/jq -r '.content // ""' 2>/dev/null)
         printf '[%s] %s\n' "$sender" "$content"
         last_seq="$seq_num"
