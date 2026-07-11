@@ -23,6 +23,9 @@
 #   6. Corrupted NDJSON — watcher keeps running; picks up next valid message.
 #   7. Latency — from appending a message to it appearing in stdout < 1000ms,
 #      confirming the 150ms poll interval is honoured.
+#   8. own_role self-echo filter — when own_role is passed, messages authored
+#      by that same role are not emitted, but messages from the other role
+#      still are, and the sequence pointer still advances past skipped lines.
 #
 # NOTE: do NOT use set -e — tests must observe failure, not abort on it.
 
@@ -139,13 +142,13 @@ _create_session() {
 # create a subshell, making the watcher a grandchild of the test shell and
 # causing `wait $WATCHER_PID` to fail with "not a child of this shell".
 # Always call as a plain statement:
-#   _start_watcher <pair_code> <start_seq> <stdout_file> [stderr_file]
+#   _start_watcher <pair_code> <start_seq> <stdout_file> [stderr_file] [own_role]
 #   watcher_N="$WATCHER_PID"
 # ---------------------------------------------------------------------------
 WATCHER_PID=""
 _start_watcher() {
-    local pc="$1" ss="$2" out="$3" err="${4:-/dev/null}"
-    TALK_SESSIONS_BASE="$TEST_BASE_DIR" sh "$WATCH_SH" "$pc" "$ss" \
+    local pc="$1" ss="$2" out="$3" err="${4:-/dev/null}" role="${5:-}"
+    TALK_SESSIONS_BASE="$TEST_BASE_DIR" sh "$WATCH_SH" "$pc" "$ss" "$role" \
         > "$out" 2> "$err" &
     WATCHER_PID="$!"
 }
@@ -457,6 +460,48 @@ assert_lt "$elapsed" "1000" "latency from append to stdout < 1000ms (NFR-001); a
 
 kill "$watcher7" 2>/dev/null
 wait "$watcher7" 2>/dev/null
+
+# ---------------------------------------------------------------------------
+# Test block 8: own_role self-echo filter
+# ---------------------------------------------------------------------------
+printf '# --- Block 8: own_role self-echo filter ---\n'
+
+pc8="wt08"
+_create_session "$pc8"
+
+# Pre-populate seq=1
+TALK_SESSIONS_BASE="$TEST_BASE_DIR" append_message "$pc8" "initiator" "Setup question" "null"
+
+out8="$TEST_BASE_DIR/out8.txt"
+err8="$TEST_BASE_DIR/err8.txt"
+touch "$out8"
+
+# This watcher belongs to the initiator side.
+_start_watcher "$pc8" "1" "$out8" "$err8" "initiator"
+watcher8="$WATCHER_PID"
+WATCHER_PIDS="$WATCHER_PIDS $watcher8"
+
+sleep 0.3
+
+# seq=2: authored by initiator (own_role) — must NOT be emitted.
+TALK_SESSIONS_BASE="$TEST_BASE_DIR" append_message "$pc8" "initiator" "My own outgoing message" "null"
+# seq=3: authored by peer — must still be emitted normally.
+TALK_SESSIONS_BASE="$TEST_BASE_DIR" append_message "$pc8" "peer" "Reply from peer" "null"
+
+_wait_for_content "$out8" "[peer] Reply from peer" 1500
+
+out8_contents="$(cat "$out8" 2>/dev/null)"
+
+assert_not_contains "$out8_contents" "My own outgoing message" \
+    "own_role=initiator: own outgoing message is NOT echoed back"
+assert_contains "$out8_contents" "[peer] Reply from peer" \
+    "own_role=initiator: peer's message is still emitted normally"
+
+out8_lines="$(printf '%s' "$out8_contents" | grep -c '^\[' 2>/dev/null || echo 0)"
+assert_eq "$out8_lines" "1" "own_role=initiator: exactly 1 line emitted (self-echo skipped, peer msg kept)"
+
+kill "$watcher8" 2>/dev/null
+wait "$watcher8" 2>/dev/null
 
 # ---------------------------------------------------------------------------
 # Summary
