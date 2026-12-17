@@ -1,0 +1,44 @@
+# talks-server + cloudflared. The server publishes no host port: the only way
+# in is the Cloudflare tunnel, which is why TALK_TRUST_CF_HEADER=1 is safe here
+# (CF-Connecting-IP cannot be forged by a client that never reaches the
+# container directly). See docs/remote-deployment.md.
+name: agent-talk
+
+services:
+  talks-server:
+    build: .
+    image: agent-talk/talks-server:local
+    restart: unless-stopped
+    environment:
+      TALK_TRUST_CF_HEADER: "1"
+      TALK_SHARED_SECRET: ${TALK_SHARED_SECRET:-}
+      TALK_RATE_LIMIT_PER_MIN: ${TALK_RATE_LIMIT_PER_MIN:-120}
+      TALK_FAIL_LIMIT: ${TALK_FAIL_LIMIT:-20}
+      TALK_FAIL_WINDOW_SEC: ${TALK_FAIL_WINDOW_SEC:-600}
+      TALK_RETENTION_DAYS: ${TALK_RETENTION_DAYS:-30}
+    volumes:
+      - talk-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [talk]
+
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_TAG:-latest}
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in server/.env}
+    depends_on:
+      talks-server:
+        condition: service_healthy
+    networks: [talk]
+
+volumes:
+  talk-data:
+
+networks:
+  talk:

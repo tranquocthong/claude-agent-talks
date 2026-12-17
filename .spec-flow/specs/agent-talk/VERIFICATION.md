@@ -30,6 +30,15 @@ This is a genuine strength signal: live two-agent usage exercised a real concurr
 - TC-008: verified — a third `/talk:connect` attempt on an already-connected session exits non-zero with `ERR_TALK_SESSION_FULL`, `session.json.peer` unchanged. Live-run independently (task 4); further stress-tested with a genuine 3-way concurrent race (`test_stress.sh`) confirming exactly one winner and a structurally valid `session.json` under real concurrency (TOCTOU mitigation from task 4 holds).
 - TC-009: verified — `/talk:send` to an already-`ended` session exits non-zero with `ERR_TALK_SESSION_ENDED`, `messages.log` line count unchanged. Live-run independently (task 5); unit-covered by `test_send.sh`.
 
+- TC-010: verified (change-001) — remote `new` + `connect`: 16-char code, token records mode 600 with correct role, server stores only `sha256:` hashes, no local session dir. `test_remote.sh`.
+- TC-011: verified (change-001) — remote send + watcher: same stdout format as local, self-echo filtered, sentinel line then exit 0, contiguous seq, idempotent second end. `test_remote.sh` + container smoke.
+- TC-012: verified (change-001) — remote connect errors NOT_FOUND / FULL / ENDED; clear error when TALK_HOST_URL missing. `test_remote.sh`.
+- TC-013: verified (change-001) — forged token → ERR_TALK_FORBIDDEN, nothing appended. `test_remote.sh`.
+- TC-014: verified (change-001) — failed-lookup limit → ERR_TALK_RATE_LIMITED; `/healthz` exempt. `test_remote.sh`.
+- TC-015: verified (change-001) — shared secret enforced when set; read from `talk.conf`. `test_remote.sh`.
+- TC-016: verified (change-001) — unreachable server → ERR_TALK_REMOTE_UNAVAILABLE, no token record; local mode unchanged; `TALK_MODE=local` forces local. `test_remote.sh`.
+- TC-017: verified (change-001) — 40 concurrent remote sends → seq 1..41 unique and contiguous. `test_remote.sh`.
+
 ## Automated test suite summary
 
 195/195 assertions passing across 11 suites (`scripts/talk/tests/`): `test_agent_id.sh` (4), `test_bug_001.sh` (4), `test_connect.sh` (16), `test_end.sh` (28), `test_message.sh` (25), `test_new.sh` (23), `test_pair_code.sh` (8), `test_send.sh` (26), `test_session.sh` (27), `test_stress.sh` (16), `test_watch.sh` (18).
@@ -37,3 +46,19 @@ This is a genuine strength signal: live two-agent usage exercised a real concurr
 ## Not verified live
 
 (none — all 9 TCs were verified via live execution; TC-006 relies on unit-level role-simulation for the peer side specifically, since driving two genuinely separate Claude Code sessions was outside this implementation loop's reach, but the exercised code path is identical to the live-verified TC-005 path.)
+
+## change-001 — remote mode (2026-12-17)
+
+Verified on branch `enhance/change-001-remote-mode-via-talks-server`:
+
+- `scripts/talk/tests/test_remote.sh`: 50/50 assertions. It starts a throwaway `talks-server`, then drives the real `new/connect/send/end/watch` scripts as two machines (separate token-record and local-session dirs). Covers TC-010..TC-017.
+- Docker image built from `server/Dockerfile` and run with `--read-only --cap-drop ALL --security-opt no-new-privileges`. The container reported `healthy` and runs as user `talk`. A two-side session through the container worked: the watcher printed `[peer] ...` and then `[Session Ended] ...`, the server stored only `sha256:` token hashes, and access logs redact the pair code to 4 chars.
+- Local mode regression: every existing suite passes after the jq-path fix, except `test_stress.sh` assertion 13 (see below).
+- `verify-code`: gate pass. The repo has no test command, coverage or rules configured, so those checks were skipped. The secret scan found no `src/` to scan; a manual grep of the diff found no secrets.
+
+Found during this change (both pre-existing on `main`):
+
+1. **Hardcoded `/usr/bin/jq`**: every script failed on machines where jq lives elsewhere (this dev box: `~/.local/bin/jq`). Fixed in this change because it blocks cross-node use: jq is now resolved from `PATH` (override `$_JQ`).
+2. **Local concurrent-connect race (TC-008 stress)**: once jq resolved, `test_stress.sh` assertion 13 fails deterministically. All 3 concurrent local `connect.sh` calls succeed, while the test expects exactly 1. This contradicts the TC-008 truth above, and reproduces on `main` with only the jq fix applied. Remote mode is not affected (server serializes connect, FR-019). Not fixed here; candidate for `/sf:bug`.
+
+Not verified live: a session across two physical machines through a real Cloudflare tunnel. That needs the user's tunnel token; see the checklist in `docs/remote-deployment.md` §6.

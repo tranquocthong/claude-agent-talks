@@ -7,6 +7,17 @@
 #   assert_eq "$actual" "$expected" "description"
 #   finish_tests
 
+# Isolate every suite from the developer's own remote-mode configuration
+# (change-001): without this, a ~/.claude/talk.conf with TALK_HOST_URL would
+# send local-mode tests to a real talks-server.
+unset TALK_HOST_URL TALK_MODE TALK_SHARED_SECRET TALK_CF_ACCESS_CLIENT_ID TALK_CF_ACCESS_CLIENT_SECRET
+TALK_CONF="${TALK_TEST_CONF:-/nonexistent/talk.conf}"
+TALK_REMOTE_STATE_DIR="${TALK_TEST_REMOTE_STATE_DIR:-/nonexistent/talk-remote}"
+export TALK_CONF TALK_REMOTE_STATE_DIR
+
+_JQ="${_JQ:-$(command -v jq 2>/dev/null || printf /usr/bin/jq)}"
+export _JQ
+
 PASS_COUNT=0
 FAIL_COUNT=0
 TEST_NUM=0
@@ -126,7 +137,7 @@ assert_json_field() {
     local expected="$3"
     local desc="${4:-JSON field check}"
     local actual
-    actual="$(printf '%s' "$json" | /usr/bin/jq -r "$jq_expr" 2>/dev/null)"
+    actual="$(printf '%s' "$json" | "$_JQ" -r "$jq_expr" 2>/dev/null)"
     assert_eq "$actual" "$expected" "$desc"
 }
 

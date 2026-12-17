@@ -209,6 +209,120 @@
       "fr": "FR-007",
       "file": "scripts/talk/tests/test_stress.sh",
       "ts": "2026-07-08T05:24:37.117Z"
+    },
+    {
+      "task": "11",
+      "fr": "FR-017,FR-018,FR-019,FR-020,FR-021,FR-022,FR-023",
+      "file": "server/talks_server.py",
+      "ts": "2026-12-17T08:22:52.516Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/lib/remote.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/new.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/connect.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/send.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/end.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/lib/errors.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/lib/message.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "12",
+      "fr": "FR-016,FR-018,FR-022,FR-023",
+      "file": "scripts/talk/lib/session.sh",
+      "ts": "2026-12-17T08:22:52.569Z"
+    },
+    {
+      "task": "13",
+      "fr": "FR-020",
+      "file": "scripts/talk/watch.sh",
+      "ts": "2026-12-17T08:22:52.636Z"
+    },
+    {
+      "task": "14",
+      "fr": "FR-021,FR-022",
+      "file": "server/Dockerfile",
+      "ts": "2026-12-17T08:22:52.708Z"
+    },
+    {
+      "task": "14",
+      "fr": "FR-021,FR-022",
+      "file": "server/.dockerignore",
+      "ts": "2026-12-17T08:22:52.708Z"
+    },
+    {
+      "task": "14",
+      "fr": "FR-021,FR-022",
+      "file": "server/docker-compose.yml",
+      "ts": "2026-12-17T08:22:52.708Z"
+    },
+    {
+      "task": "14",
+      "fr": "FR-021,FR-022",
+      "file": "server/.env.example",
+      "ts": "2026-12-17T08:22:52.708Z"
+    },
+    {
+      "task": "14",
+      "fr": "FR-021,FR-022",
+      "file": "docs/remote-deployment.md",
+      "ts": "2026-12-17T08:22:52.708Z"
+    },
+    {
+      "task": "14",
+      "fr": "FR-021,FR-022",
+      "file": "README.md",
+      "ts": "2026-12-17T08:22:52.708Z"
+    },
+    {
+      "task": "14",
+      "fr": "FR-021,FR-022",
+      "file": ".claude/commands/talk/README.md",
+      "ts": "2026-12-17T08:22:52.708Z"
+    },
+    {
+      "task": "15",
+      "fr": "FR-016,FR-017,FR-018,FR-019,FR-020,FR-021,FR-022,FR-023",
+      "file": "scripts/talk/tests/test_remote.sh",
+      "ts": "2026-12-17T08:22:52.786Z"
+    },
+    {
+      "task": "15",
+      "fr": "FR-016,FR-017,FR-018,FR-019,FR-020,FR-021,FR-022,FR-023",
+      "file": "scripts/talk/tests/helpers.sh",
+      "ts": "2026-12-17T08:22:52.786Z"
     }
   ]
 }

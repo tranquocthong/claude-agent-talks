@@ -2,7 +2,7 @@
 # message.sh — NDJSON message appending for agent-talk sessions.
 #
 # Requires: errors.sh must be sourced before this file.
-# Requires: jq (/usr/bin/jq), tail, date (POSIX-compatible), mkdir, rmdir.
+# Requires: jq (resolved from PATH, override with $_JQ), tail, date (POSIX-compatible), mkdir, rmdir.
 #
 # Provides:
 #   append_message <session_id> <sender> <content> [<type>]
@@ -37,7 +37,7 @@ if [ -n "${_MESSAGE_SH_LOADED:-}" ]; then
 fi
 _MESSAGE_SH_LOADED=1
 
-_JQ="${_JQ:-/usr/bin/jq}"
+_JQ="${_JQ:-$(command -v jq 2>/dev/null || printf /usr/bin/jq)}"
 
 # ---------------------------------------------------------------------------
 # _message_lock_acquire <lockdir>

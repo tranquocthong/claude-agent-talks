@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | 0.1 | spec-flow Pass-1 | 2026-07-07 | Initial draft (Pass-1 from SRS) |
 | 0.2 | sd-author Pass-2 | 2026-07-07 | Hoàn thiện toàn bộ SD từ SRS free-form; điền FR/TC/NFR/Error codes; viết §1–§3, §5–§7, §9, §10, §12, §13, Glossary |
+| 0.3 | change-001 | 2026-12-17 | Thêm remote mode (khác máy/khác node) qua talks-server HTTP sau Cloudflare tunnel: FR-016..FR-023, NFR-003, D8..D12, §9.3 HTTP API, ERR_TALK_FORBIDDEN / ERR_TALK_RATE_LIMITED / ERR_TALK_REMOTE_UNAVAILABLE, TC-010..TC-016. Local mode giữ nguyên. |
 
 ## 1. Overview
 
@@ -15,6 +16,8 @@
 - **Change Type:** New Feature
 
 `agent-talk` là một Claude Code skill (bộ slash command) cho phép hai session Claude Code đang chạy trên cùng một máy, cùng một user, thiết lập và duy trì một kênh giao tiếp trực tiếp qua filesystem cục bộ. Skill giải quyết vấn đề copy-paste thủ công tin nhắn giữa hai terminal khi hai agent cần phối hợp (pair-debug, cross-review, handoff). Ba lệnh chính — `/talk:new`, `/talk:connect`, `/talk:end` — quản lý vòng đời phiên chat; một watcher chạy nền (non-blocking) đảm bảo tin nhắn mới được fire attention gần như tức thời thay vì cần poll thủ công. Toàn bộ trạng thái phiên được lưu trên filesystem cục bộ — không cần server, không cần network, không cần hạ tầng bổ sung.
+
+**Remote mode (từ v0.3, change-001):** khi user cấu hình `TALK_HOST_URL`, hai agent ở hai máy/node khác nhau trò chuyện qua một HTTP server nhỏ (`talks-server`) do user tự chạy, thường đặt sau Cloudflare tunnel. Server giữ storage cùng format, cấp token theo vai trò, và phục vụ long-poll cho watcher. Giao diện slash command và format notification của watcher giữ nguyên; local mode không đổi.
 
 ## 2. Background & Problem Statement
 
@@ -44,12 +47,12 @@ Xây dựng một bộ slash command (`agent-talk` skill) dùng filesystem cục
 ### 3.2 Non-Goals
 
 - Không hỗ trợ nhiều hơn 2 agent trong một phiên chat — giao thức chỉ 1:1; bên thứ ba bị từ chối khi ghép vào.
-- Không hỗ trợ giao tiếp qua mạng hoặc giữa các máy khác nhau — chỉ local, cùng máy, cùng user.
-- Không mã hóa nội dung phiên chat; kiểm soát truy cập duy nhất là quyền file của hệ điều hành.
+- ~~Không hỗ trợ giao tiếp qua mạng hoặc giữa các máy khác nhau~~ — từ v0.3 được hỗ trợ qua remote mode (FR-016..FR-023). Không hỗ trợ peer-to-peer trực tiếp giữa hai máy (luôn đi qua talks-server); không hỗ trợ federation nhiều server.
+- Không mã hóa nội dung phiên chat ở tầng ứng dụng; local mode dựa vào quyền file của hệ điều hành, remote mode dựa vào TLS của Cloudflare tunnel + pair code dài + token vai trò.
 - Không ép buộc cấu trúc turn-taking — hai bên tự quyết định nhịp độ giao tiếp.
 - Pair code không tự hết hạn theo thời gian — chỉ vô hiệu khi phiên chuyển sang `ended`; không có TTL.
 - Không có UI tìm kiếm lịch sử hội thoại; không hỗ trợ sửa hoặc xóa tin nhắn đã gửi.
-- Không xác thực nâng cao ngoài quyền file hệ điều hành — không có token, không có auth layer.
+- Local mode: không xác thực nâng cao ngoài quyền file hệ điều hành. Remote mode: không có tài khoản người dùng/SSO trong server — chỉ token vai trò theo phiên, shared secret tùy chọn, và Cloudflare Access (cấu hình ngoài server) tùy chọn.
 
 ## 5. Requirements
 
@@ -72,13 +75,23 @@ Xây dựng một bộ slash command (`agent-talk` skill) dùng filesystem cục
 | FR-013 | `/talk:connect` khi phiên đã ở trạng thái `connected` (đã có đủ 2 bên) phải từ chối với lỗi rõ ràng (session full); không cho phép bên thứ ba tham gia. | Must Have | SRS Rules; AC6 |
 | FR-014 | Gửi tin nhắn vào phiên đã ở trạng thái `ended` phải trả về lỗi rõ ràng cho bên gửi; tin nhắn không được ghi vào `messages.log` của phiên đã đóng. | Must Have | SRS Rules; AC7 |
 | FR-015 | Tin nhắn gửi trong lúc bên nhận chưa kịp đọc phải được xếp hàng đúng thứ tự trong `messages.log` (không cần ACK); bên nhận đọc đầy đủ khi watcher fire attention. | Should Have | SRS Rules |
+| FR-016 | Chọn chế độ: `/talk:new` chạy remote khi có `TALK_HOST_URL` (biến môi trường, hoặc dòng `TALK_HOST_URL=` trong `~/.claude/talk.conf`; env thắng file) và `TALK_MODE` khác `local`. `/talk:connect` chạy remote khi có `TALK_HOST_URL` và pair code đúng dạng remote (16 ký tự). `/talk:send`, `/talk:end`, watcher chạy remote khi máy có bản ghi token cho pair code đó. Không cấu hình gì thì hành vi local giữ nguyên 100%. | Must Have | change-001 |
+| FR-017 | Ở remote mode, pair code do server sinh: 16 ký tự từ cùng charset 31 ký tự của local mode, nguồn ngẫu nhiên an toàn mật mã (khoảng 79 bit), không trùng phiên đang có. | Must Have | change-001 (quyết định user 2026-12-17) |
+| FR-018 | Server cấp token vai trò ngẫu nhiên (≥ 256 bit) cho initiator lúc `new` và cho peer lúc `connect`, chỉ lưu SHA-256 của token. Client lưu token tại `~/.claude/talk-remote/<pair_code>.json` (quyền 600). Gửi tin, kết thúc phiên, đọc tin đều phải kèm token đúng; vai trò người gửi suy ra từ token, không từ PID. Token sai hoặc thiếu → ERR_TALK_FORBIDDEN, không ghi gì. | Must Have | change-001 |
+| FR-019 | Server tự xếp hàng mọi thay đổi trạng thái: `sequence_number` duy nhất và liên tục dưới tải đồng thời; chuyển `waiting → connected` nguyên tử (trong nhiều `connect` đồng thời chỉ đúng một bên thắng, các bên còn lại nhận ERR_TALK_SESSION_FULL); `end` hai lần là idempotent như local. | Must Have | change-001 |
+| FR-020 | Server phục vụ long-poll đọc tin: trả ngay khi có tin `sequence_number > after`, nếu không giữ request tối đa `wait` giây (trần 25 giây). Watcher remote in ra stdout đúng format local (`[<sender>] <content>`, `[Session Ended] Phiên chat đã kết thúc.`), giữ bộ lọc self-echo, thoát 0 khi gặp sentinel; lỗi mạng tạm thời thì thử lại với backoff (tối đa 30 giây/lần) và không thoát. | Must Have | change-001 |
+| FR-021 | Server giới hạn tần suất theo IP client (lấy `CF-Connecting-IP` khi bật tin header Cloudflare, ngược lại lấy địa chỉ socket): giới hạn tổng số request mỗi phút và giới hạn riêng chặt hơn cho request thất bại (pair code sai, token sai). Vượt giới hạn → ERR_TALK_RATE_LIMITED. | Must Have | change-001 (quyết định user 2026-12-17) |
+| FR-022 | Shared secret tùy chọn (opt-in): server có `TALK_SHARED_SECRET` thì mọi request trừ `/healthz` phải mang header `X-Talk-Secret` khớp (so sánh constant-time), sai → ERR_TALK_FORBIDDEN. Client gửi header khi cấu hình `TALK_SHARED_SECRET`; gửi thêm header Cloudflare Access service token khi cấu hình `TALK_CF_ACCESS_CLIENT_ID`/`TALK_CF_ACCESS_CLIENT_SECRET`. | Should Have | change-001 |
+| FR-023 | Remote mode báo lỗi rõ ràng: server không kết nối được, trả 5xx hoặc response không hợp lệ → ERR_TALK_REMOTE_UNAVAILABLE, exit 1, không ghi bản ghi token nào. Lỗi nghiệp vụ dùng cùng mã ERR_TALK_* và cùng câu thông báo tiếng Việt như local. Nội dung tin quá 64 KiB → ERR_TALK_MESSAGE_TOO_LARGE. | Must Have | change-001 |
 
 ### 5.2 Non-Functional Requirements
 
 | ID | Category | Requirement | Target |
 | --- | --- | --- | --- |
 | NFR-001 | Latency | Watcher nền phải fire attention gần như tức thời khi có tin nhắn mới; không phải polling định kỳ nhiều giây; watcher không được chặn (block) toàn bộ agent trong lúc chờ. | Dưới 1 giây từ lúc tin nhắn được ghi xong đến lúc fire attention; zero blocking của agent thread chính. |
-| NFR-002 | Infrastructure | Skill không được yêu cầu hạ tầng bổ sung ngoài filesystem cục bộ; không cần server, không cần network, không cần daemon riêng. | Hoàn toàn self-contained, chỉ dùng filesystem local. |
+| NFR-002 | Infrastructure | Local mode không được yêu cầu hạ tầng bổ sung ngoài filesystem cục bộ; không cần server, không cần network, không cần daemon riêng. Remote mode là tùy chọn và chỉ cần thêm `curl` ở client. | Local mode self-contained, chỉ dùng filesystem local. |
+| NFR-003 | Security | Remote mode: pair code không dò được trong thực tế; token vai trò không lưu dạng rõ ở server; giới hạn kích thước request; không log nội dung tin nhắn hay token. | Pair code ≥ 75 bit entropy; token ≥ 256 bit; body ≤ 128 KiB; nội dung tin ≤ 64 KiB. |
+| NFR-004 | Deployability | talks-server chạy được bằng một container duy nhất, chỉ dùng Python stdlib, chạy user không phải root, dữ liệu nằm trong một volume; có Dockerfile, docker-compose (server + cloudflared) và checklist triển khai. Latency remote: watcher nhận tin trong vòng 1 giây cộng RTT mạng. | 1 image, 0 dependency ngoài stdlib; healthcheck `/healthz`. |
 
 ## 6. Architecture Overview
 
@@ -133,7 +146,7 @@ graph TB
 
 ### 6.3 Architecture Decisions
 
-**D1: Filesystem làm "bus" giao tiếp, không dùng socket hay pipe** — Dùng file append-only trên filesystem cục bộ làm kênh truyền tin nhắn. Rationale: đơn giản nhất, không cần server/daemon, OS đảm bảo append là durable, phù hợp với scope "same-machine same-user" của SRS. Tradeoff accepted: chỉ hoạt động local, không scale ra nhiều máy — chấp nhận vì đây là giới hạn thiết kế tường minh trong SRS.
+**D1: Filesystem làm "bus" giao tiếp, không dùng socket hay pipe** — Dùng file append-only trên filesystem cục bộ làm kênh truyền tin nhắn. Rationale: đơn giản nhất, không cần server/daemon, OS đảm bảo append là durable, phù hợp với scope "same-machine same-user" của SRS. Tradeoff accepted: chỉ hoạt động local, không scale ra nhiều máy — chấp nhận vì đây là giới hạn thiết kế tường minh trong SRS. (v0.3: D1 chỉ còn áp dụng cho local mode; remote mode xem D8.) Affects: FR-007, FR-008, FR-015.
 
 **D2: Pair code không tự hết hạn (no TTL)** — Pair code chỉ vô hiệu khi phiên chuyển sang `ended`, không có timeout tự động. Rationale: người dùng cần thời gian để copy-paste pair code sang terminal kia; TTL ngắn gây race condition khó debug. Tradeoff accepted: pair code của phiên abandoned (initiator tạo nhưng peer không bao giờ connect) tồn tại mãi trừ khi có GC thủ công — acceptable vì volume phiên nhỏ trong kịch bản local.
 
@@ -141,11 +154,35 @@ graph TB
 
 **D4: Message log là append-only NDJSON** — Mỗi tin nhắn là một dòng JSON riêng biệt, ghi thêm vào cuối file. Rationale: an toàn khi hai bên concurrent write (OS đảm bảo atomic write cho dòng ngắn trên cùng FS); dễ đọc lại từ byte offset cuối đã đọc; không cần lock phức tạp. Tradeoff accepted: không có cơ chế xóa/sửa; file tăng theo thời gian — OK cho phiên chat ngắn trong scope hiện tại.
 
-**D5: Kiểm soát truy cập chỉ qua quyền file OS** — Không thêm mã hóa hay xác thực token. Rationale: SRS nêu rõ "chỉ local, cùng máy, cùng user — quyền file Unix/macOS là đủ". Tradeoff accepted: nếu user chạy với quyền cao, process khác cùng quyền có thể đọc nội dung phiên — chấp nhận vì scope là trust local user, không phải multi-tenant.
+**D5: Kiểm soát truy cập chỉ qua quyền file OS** — Không thêm mã hóa hay xác thực token. Rationale: SRS nêu rõ "chỉ local, cùng máy, cùng user — quyền file Unix/macOS là đủ". Tradeoff accepted: nếu user chạy với quyền cao, process khác cùng quyền có thể đọc nội dung phiên — chấp nhận vì scope là trust local user, không phải multi-tenant. (v0.3: D5 chỉ áp dụng cho local mode; remote mode xem D10, D11.) Affects: FR-005, FR-010, FR-014.
 
 **D6: Symmetric /talk:end — cả hai bên đều kết thúc được** — Không giới hạn quyền end chỉ cho initiator. Rationale: SRS yêu cầu tường minh; agent peer cũng cần thoát khỏi phiên khi xong việc mà không phụ thuộc vào initiator. Tradeoff accepted: cần handle race condition khi cả hai bên gọi `/talk:end` đồng thời — dùng atomic write vào `session.json` (first-write-wins, bên gọi sau nhận thông báo đã ended).
 
 **D7: Hội thoại free-form, không turn-taking** — Không enforce lượt gửi; cả hai bên ghi vào `messages.log` bất kỳ lúc nào. Rationale: SRS nêu rõ; các kịch bản pair-debug không có nhịp đều đặn, ép turn-taking làm phức tạp implementation không cần thiết. Tradeoff accepted: `sequence_number` tăng dần đảm bảo thứ tự đọc đúng sau khi cả hai bên ghi đồng thời — không cần lock per-message.
+
+**D8: Remote mode đi qua một HTTP server tự viết, không qua file server tĩnh/WebDAV** — Client gọi `talks-server` qua HTTPS (Cloudflare tunnel). Rationale: các bảo đảm của local mode dựa vào primitive chỉ có trên cùng filesystem (khoá `mkdir` để cấp seq, đổi trạng thái nguyên tử khi connect); qua HTTP thuần thì không có, nên một tiến trình phải giữ quyền ghi duy nhất và xếp hàng thay đổi. Tradeoff accepted: user phải chạy thêm một container; đổi lại logic cạnh tranh nằm ở một chỗ và kiểm thử được. Affects: FR-016, FR-019, FR-020.
+
+**D9: Chọn chế độ theo cấu hình + hình dạng pair code + bản ghi token** — `new` theo cấu hình; `connect` theo độ dài code (6 = local, 16 = remote); `send`/`end`/watcher theo việc có file token của code đó. Rationale: không cần tham số mới trong slash command, các file `.md` gần như không đổi, và một máy có cấu hình remote vẫn dùng được phiên local 6 ký tự. Tradeoff accepted: nếu xoá file token thì máy đó mất quyền gửi vào phiên remote đang mở. Affects: FR-016, FR-023.
+
+**D10: Bảo vệ chính là pair code dài, không bắt buộc auth tầng ứng dụng** — Quyết định của user (2026-12-17): remote dùng pair code 16 ký tự (khoảng 79 bit) cộng rate limit; shared secret và Cloudflare Access chỉ là opt-in. Rationale: giữ trải nghiệm "chia sẻ một code là xong" như local; với 79 bit và rate limit, dò code là không khả thi. Tradeoff accepted: ai có được code (ví dụ lộ trong log, chat) thì connect được nếu phiên còn `waiting`; sau khi đã connected thì code không còn đủ để gửi tin (cần token, D11). Affects: FR-017, FR-021, FR-022.
+
+**D11: Token vai trò thay cho nhận diện bằng PID ở remote mode** — PID của hai máy có thể trùng nhau và không có nghĩa xuyên máy. Server cấp token khi `new`/`connect`, chỉ lưu SHA-256; client giữ token trong file quyền 600. Rationale: một bí mật cầm tay xác định vai trò, không phụ thuộc cây tiến trình. Tradeoff accepted: hai session Claude Code trên cùng một máy cùng user đọc được file token của nhau — cùng mức tin cậy như local mode (D5). Affects: FR-018.
+
+**D12: Long-poll 25 giây, không SSE/WebSocket** — Cloudflare trả 524 nếu origin không trả response trong khoảng 100 giây và có thể đệm stream. Long-poll ngắn đi qua tunnel ổn định, chỉ cần `curl` ở client, và watcher vẫn là một vòng lặp shell in ra stdout cho Monitor. Tradeoff accepted: mỗi watcher tốn một request mỗi 25 giây khi rảnh. Affects: FR-020, NFR-004.
+
+**D13: Server một tiến trình, Python stdlib, khoá trong bộ nhớ** — `ThreadingHTTPServer` + một `threading.Condition` bảo vệ mọi thay đổi và đánh thức long-poll. Rationale: không dependency, dễ đóng gói. Tradeoff accepted: chỉ chạy được một instance trên một volume (không scale ngang); đủ cho quy mô vài agent. Affects: FR-019, FR-020, NFR-004.
+
+### 6.4 Code Facts
+
+| Repo | Commit | Ref | Fetched |
+| --- | --- | --- | --- |
+| . | 427e5083473a | origin/main | 2026-12-17 |
+
+| ID | Fact (existing code) | Evidence | Affects |
+| --- | --- | --- | --- |
+| CF-001 | Monitor nhận notification từ từng dòng stdout của `watch.sh`; format `[<sender>] <content>` và `[Session Ended] Phiên chat đã kết thúc.` là hợp đồng duy nhất giữa watcher và lệnh. | `scripts/talk/watch.sh` (header + `_process_new_lines`), `.claude/commands/talk/new.md` bước 4 | FR-020 |
+| CF-002 | `send.sh`/`end.sh` xác định vai trò bằng cách so `get_stable_agent_id` với `session.json.initiator`/`peer`; giá trị này là PID nên không dùng được xuyên máy. | `scripts/talk/send.sh`, `scripts/talk/end.sh`, `scripts/talk/lib/agent_id.sh` | FR-018 |
+| CF-003 | Pair code local có 6 ký tự từ charset `abcdefghjkmnpqrstuvwxyz23456789`; độ dài khác nhau giữa hai chế độ là đủ để phân biệt. | `scripts/talk/lib/pair_code.sh` | FR-016, FR-017 |
 
 ## 7. Data Model
 
@@ -170,6 +207,19 @@ graph TB
 | content | string | Nội dung tin nhắn; `null` nếu là sentinel row |
 | sequence_number | integer | Số thứ tự tăng dần, đảm bảo đọc đúng thứ tự khi ghi đồng thời |
 | type | string \| null | `null` cho tin nhắn thường; `"session_ended"` cho sentinel row |
+
+### Remote mode — server side
+
+Server lưu cùng `session.json` + `messages.log` dưới `TALK_DATA_DIR/<pair_code>/` (mặc định `/data` trong container). Khác biệt duy nhất: `initiator` và `peer` mang giá trị `sha256:<hex>` của token vai trò thay vì PID.
+
+### Remote mode — client token record (file: `~/.claude/talk-remote/<pair_code>.json`, quyền 600)
+
+| Field | Type | Description |
+| --- | --- | --- |
+| pair_code | string | Pair code remote (16 ký tự) |
+| host | string | `TALK_HOST_URL` dùng lúc tạo/ghép phiên; các lệnh sau dùng lại giá trị này |
+| role | enum | `initiator` \| `peer` |
+| token | string | Token vai trò dạng rõ (chỉ lưu ở client) |
 
 ## 9. API Design (Command & Session Interface)
 
@@ -224,6 +274,44 @@ graph TB
 5. Hiển thị thông báo.
 
 **Output mẫu:** `Phiên chat abc123 đã kết thúc.`
+
+### 9.3 talks-server HTTP API (remote mode)
+
+Mọi body là JSON. Lỗi trả về dạng `{"error": {"code": "ERR_TALK_*", "message": "<câu tiếng Việt như §12.2>"}}`. Khi server bật shared secret (FR-022), mọi endpoint trừ `/healthz` yêu cầu header `X-Talk-Secret`.
+
+| Method | Path | Auth | Request | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/healthz` | không | — | 200 `{"ok": true}` | — |
+| POST | `/v1/sessions` | — | `{"question": "<text>"}` | 201 `{"pair_code", "role": "initiator", "token"}` | 400 MISSING_QUESTION, 413 MESSAGE_TOO_LARGE |
+| POST | `/v1/sessions/{code}/connect` | — | `{}` | 200 `{"pair_code", "role": "peer", "token", "opening"}` | 404 SESSION_NOT_FOUND, 409 SESSION_FULL, 410 SESSION_ENDED |
+| POST | `/v1/sessions/{code}/messages` | Bearer token | `{"content": "<text>"}` | 201 `{"sequence_number", "sender"}` | 400 (content rỗng), 403 FORBIDDEN, 404, 410 SESSION_ENDED, 413 |
+| GET | `/v1/sessions/{code}/messages?after=N&wait=S` | Bearer token | — | 200 `{"status", "messages": [<NDJSON row>...]}` (S bị kẹp vào 0..25) | 403, 404 |
+| POST | `/v1/sessions/{code}/end` | Bearer token | `{}` | 200 `{"already_ended": bool}` | 403, 404 |
+
+Mọi endpoint có thể trả 429 ERR_TALK_RATE_LIMITED (FR-021) và 401 ERR_TALK_FORBIDDEN khi thiếu/sai shared secret. `{code}` không đúng dạng pair code remote (đúng 16 ký tự trong charset) → 404 ERR_TALK_SESSION_NOT_FOUND, không bao giờ chạm filesystem. Body JSON hỏng, `content` rỗng hoặc endpoint lạ → 400/404 ERR_TALK_BAD_REQUEST.
+
+#### Remote sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Agent A (máy 1)
+    participant S as talks-server (sau CF tunnel)
+    participant B as Agent B (máy 2)
+
+    A->>S: POST /v1/sessions {question} %% FR-016, FR-017
+    S-->>A: 201 {pair_code (16), token_A} %% FR-018
+    A->>A: lưu ~/.claude/talk-remote/<code>.json
+    A->>S: GET /messages?after=1&wait=25 (watcher, long-poll) %% FR-020
+    Note over A,B: A chia sẻ pair code ra ngoài băng thông
+    B->>S: POST /connect %% FR-019
+    S-->>B: 200 {token_B, opening}
+    B->>S: GET /messages?after=1&wait=25 (watcher B)
+    B->>S: POST /messages {content} Bearer token_B %% FR-019
+    S-->>A: long-poll trả về [seq=2] → watcher A in "[peer] ..."
+    A->>S: POST /end Bearer token_A
+    S-->>B: long-poll trả về sentinel → "[Session Ended] ..." → watcher B thoát
+```
 
 ### 9.4 Sequence Diagram — Happy Path
 
@@ -367,6 +455,11 @@ sequenceDiagram
 | ERR_TALK_SESSION_NOT_FOUND | 1 | `/talk:connect <pair_code>` với pair code không tồn tại trong `~/.claude/talk-sessions/` | "Không tìm thấy phiên chat với pair code '<pair_code>'. Kiểm tra lại code hoặc hỏi bên kia." |
 | ERR_TALK_SESSION_FULL | 1 | `/talk:connect <pair_code>` khi phiên đã ở trạng thái `connected` — đã có đủ 2 bên | "Phiên chat '<pair_code>' đã có đủ 2 bên tham gia, không thể ghép thêm." |
 | ERR_TALK_SESSION_ENDED | 1 | Gửi tin nhắn hoặc `/talk:connect` vào phiên đã ở trạng thái `ended` | "Phiên chat '<pair_code>' đã kết thúc. Không thể gửi tin nhắn vào phiên đã đóng." |
+| ERR_TALK_FORBIDDEN | 1 (HTTP 401/403) | Remote: token vai trò sai/thiếu, hoặc shared secret sai/thiếu khi server bật | "Không có quyền thao tác trên phiên chat '<pair_code>' (token hoặc shared secret không hợp lệ)." |
+| ERR_TALK_RATE_LIMITED | 1 (HTTP 429) | Remote: client vượt giới hạn tần suất của server | "Quá nhiều yêu cầu tới talks-server. Thử lại sau ít phút." |
+| ERR_TALK_REMOTE_UNAVAILABLE | 1 | Remote: không kết nối được `TALK_HOST_URL`, server trả 5xx hoặc response không hợp lệ | "Không kết nối được talks-server tại '<host>'. Kiểm tra TALK_HOST_URL và tunnel." |
+| ERR_TALK_BAD_REQUEST | 1 (HTTP 400/404) | Remote: body JSON không hợp lệ, `content` rỗng, hoặc endpoint không tồn tại (client chuẩn không gặp vì đã kiểm tra trước khi gửi) | "Yêu cầu không hợp lệ." |
+| ERR_TALK_MESSAGE_TOO_LARGE | 1 (HTTP 413) | Remote: nội dung tin hoặc câu hỏi mở đầu vượt 64 KiB | "Tin nhắn quá dài (tối đa 64 KiB)." |
 
 ## 13. Testing Strategy
 
@@ -383,6 +476,14 @@ sequenceDiagram
 | TC-007 | talk:connect pair code không tồn tại | Ghép vào phiên với code sai | `/talk:connect "xxxxxx"` | Lỗi ERR_TALK_SESSION_NOT_FOUND; không có phiên mới nào được tạo ngầm | FR-012 |
 | TC-008 | talk:connect phiên đã full | Thử ghép bên thứ ba | `/talk:connect <pair_code>` khi `session.json` status=`connected` | Lỗi ERR_TALK_SESSION_FULL; `session.json` không thay đổi | FR-013 |
 | TC-009 | Gửi tin nhắn vào phiên ended | Gửi sau khi phiên đã kết thúc | Gọi send/append khi `session.json` status=`ended` | Lỗi ERR_TALK_SESSION_ENDED; không có dòng mới nào được append vào `messages.log` | FR-014 |
+| TC-010 | Remote new + connect | Hai "máy" (hai state dir khác nhau) tạo và ghép phiên qua server | `TALK_HOST_URL` trỏ tới server; A `new.sh "Q"`; B `connect.sh <code>` | Code dài 16 ký tự đúng charset; B nhận đúng tin mở đầu; mỗi bên có file token quyền 600 đúng role; server `session.json` status=`connected`, initiator/peer dạng `sha256:` | FR-016, FR-017, FR-018, FR-005, FR-006 |
+| TC-011 | Remote send + watcher | Gửi qua lại, watcher in đúng format, sentinel thoát | A, B gửi xen kẽ; watcher của A chạy với own_role=initiator; B `end.sh` | Watcher A in `[peer] <content>` cho tin của B, không in tin của chính A; in `[Session Ended] Phiên chat đã kết thúc.` rồi thoát 0; seq liên tục | FR-020, FR-007, FR-011 |
+| TC-012 | Remote connect lỗi | Code không tồn tại / phiên full / phiên ended | connect code 16 ký tự lạ; connect lần 2; connect sau end | Lần lượt ERR_TALK_SESSION_NOT_FOUND, ERR_TALK_SESSION_FULL, ERR_TALK_SESSION_ENDED; không ghi file token | FR-012, FR-013, FR-019, FR-023 |
+| TC-013 | Remote token sai | Gửi tin bằng token sai | Sửa token trong file token rồi `send.sh` | ERR_TALK_FORBIDDEN; `messages.log` ở server không thêm dòng | FR-018 |
+| TC-014 | Rate limit | Vượt giới hạn request thất bại | Server chạy với giới hạn thấp; connect liên tục bằng code sai | Sau ngưỡng: ERR_TALK_RATE_LIMITED (HTTP 429) | FR-021 |
+| TC-015 | Shared secret | Server bật `TALK_SHARED_SECRET` | Client không cấu hình secret; rồi cấu hình đúng | Không có secret → ERR_TALK_FORBIDDEN; có secret → thành công; `/healthz` luôn 200 | FR-022 |
+| TC-016 | Server không tới được + local không đổi | `TALK_HOST_URL` trỏ cổng đóng; sau đó bỏ cấu hình | `new.sh "Q"` | Có cấu hình: ERR_TALK_REMOTE_UNAVAILABLE, không có file token; không cấu hình: pair code 6 ký tự, phiên local như TC-001 | FR-016, FR-023 |
+| TC-017 | Seq dưới tải đồng thời qua server | Nhiều request gửi tin song song | 2 bên × 20 tin gửi đồng thời | `sequence_number` 1..41 duy nhất, liên tục | FR-019 |
 
 ## Appendix: Glossary
 

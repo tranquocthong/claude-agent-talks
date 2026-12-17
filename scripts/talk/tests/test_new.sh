@@ -111,7 +111,7 @@ assert_contains "$happy_stdout" "$PAIR_CODE" "TC-001: stdout contains the actual
 SESSION_JSON="$SESSION_DIR/session.json"
 assert_file_exists "$SESSION_JSON" "TC-001: session.json created"
 
-json_content="$(/usr/bin/jq -c '.' "$SESSION_JSON" 2>/dev/null)" || true
+json_content="$("$_JQ" -c '.' "$SESSION_JSON" 2>/dev/null)" || true
 
 assert_json_field "$json_content" '.pair_code' "$PAIR_CODE" \
     "TC-001: session.json pair_code matches directory name"
@@ -121,7 +121,7 @@ assert_json_field "$json_content" '.peer' "null" \
     "TC-001: session.json peer=null"
 
 # Initiator must be non-empty and non-null.
-initiator="$(/usr/bin/jq -r '.initiator // empty' "$SESSION_JSON" 2>/dev/null)"
+initiator="$("$_JQ" -r '.initiator // empty' "$SESSION_JSON" 2>/dev/null)"
 TEST_NUM=$((TEST_NUM + 1))
 if [ -n "$initiator" ] && [ "$initiator" != "null" ]; then
     printf 'ok %d - TC-001: session.json initiator is set and non-null\n' "$TEST_NUM"
@@ -137,7 +137,7 @@ assert_json_field "$json_content" '.message_log_path' "$SESSION_DIR/messages.log
     "TC-001: session.json message_log_path is correct"
 
 # created_at should be ISO8601 (contains 'T').
-created_at="$(/usr/bin/jq -r '.created_at // empty' "$SESSION_JSON" 2>/dev/null)"
+created_at="$("$_JQ" -r '.created_at // empty' "$SESSION_JSON" 2>/dev/null)"
 assert_contains "$created_at" "T" "TC-001: session.json created_at is ISO8601 (contains T)"
 
 # ---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ assert_file_exists "$MESSAGES_LOG" "TC-001: messages.log created"
 line_count="$(wc -l < "$MESSAGES_LOG" 2>/dev/null | tr -d ' ')"
 assert_eq "$line_count" "1" "TC-001: messages.log has exactly 1 line"
 
-first_msg="$(/usr/bin/jq -c '.' "$MESSAGES_LOG" 2>/dev/null)"
+first_msg="$("$_JQ" -c '.' "$MESSAGES_LOG" 2>/dev/null)"
 
 assert_json_field "$first_msg" '.sequence_number' "1" \
     "TC-001: opening message sequence_number=1"

@@ -20,6 +20,11 @@ if [ -n "${_ERRORS_SH_LOADED:-}" ]; then
 fi
 _ERRORS_SH_LOADED=1
 
+# jq location: resolved from PATH (override with $_JQ). Hardcoding
+# /usr/bin/jq broke every script on machines that install jq elsewhere
+# (e.g. ~/.local/bin) — which matters once agents run on different nodes.
+_JQ="${_JQ:-$(command -v jq 2>/dev/null || printf /usr/bin/jq)}"
+
 # ---------------------------------------------------------------------------
 # Error code constants (exit/status semantics: 0=success, 1=user error)
 # ---------------------------------------------------------------------------

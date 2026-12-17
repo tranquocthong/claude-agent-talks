@@ -67,6 +67,27 @@ if [ -z "$pair_code" ] || [ -z "$content" ]; then
     exit 1
 fi
 
+# ---------------------------------------------------------------------------
+# Remote mode (FR-016, FR-018, change-001): this machine holds a role token
+# for the code, so talks-server appends the message and assigns the
+# sequence_number. The sender role comes from the token, not the PID.
+# ---------------------------------------------------------------------------
+. "$LIB_DIR/remote.sh"
+if talk_remote_has_record "$pair_code"; then
+    if ! talk_remote_load_record "$pair_code"; then
+        printf 'send.sh: corrupt remote token record for "%s"\n' "$pair_code" >&2
+        exit 1
+    fi
+    if ! talk_remote_call POST "${TR_HOST}/v1/sessions/${pair_code}/messages" \
+            "{\"content\": $(talk_json_str "$content")}" "$TR_TOKEN" 20 || \
+       [ "$TR_STATUS" != "201" ]; then
+        talk_remote_fail "$TR_HOST"
+    fi
+    sender="$(printf '%s' "$TR_BODY" | "$_JQ" -r '.sender // empty' 2>/dev/null)"
+    printf 'Tin nhắn đã được gửi (phiên %s, người gửi: %s).\n' "$pair_code" "${sender:-$TR_ROLE}"
+    exit 0
+fi
+
 sessions_base="${TALK_SESSIONS_BASE:-$HOME/.claude/talk-sessions}"
 session_dir="${sessions_base}/${pair_code}"
 session_json="${session_dir}/session.json"
@@ -86,7 +107,7 @@ fi
 # The exact Vietnamese wording matches how connect.sh emits the same code
 # (SD §12.2 table row for ERR_TALK_SESSION_ENDED).
 # ---------------------------------------------------------------------------
-current_status="$(/usr/bin/jq -r '.status // empty' "$session_json" 2>/dev/null)"
+current_status="$("$_JQ" -r '.status // empty' "$session_json" 2>/dev/null)"
 
 if [ "$current_status" = "ended" ]; then
     talk_fail "$ERR_TALK_SESSION_ENDED" \
@@ -108,8 +129,8 @@ fi
 # ---------------------------------------------------------------------------
 caller_pid="${_TALK_CALLER_PID:-$(get_stable_agent_id)}"
 
-stored_initiator="$(/usr/bin/jq -r '.initiator // empty' "$session_json" 2>/dev/null)"
-stored_peer="$(/usr/bin/jq -r '.peer // empty' "$session_json" 2>/dev/null)"
+stored_initiator="$("$_JQ" -r '.initiator // empty' "$session_json" 2>/dev/null)"
+stored_peer="$("$_JQ" -r '.peer // empty' "$session_json" 2>/dev/null)"
 
 sender=""
 if [ "$caller_pid" = "$stored_initiator" ]; then

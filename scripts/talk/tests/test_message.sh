@@ -69,7 +69,7 @@ assert_json_field "$line1" '.sender'           "initiator"            "line1 sen
 assert_json_field "$line1" '.sequence_number'  "1"                    "line1 sequence_number=1"
 assert_json_field "$line1" '.content'          "Hello from initiator" "line1 content matches"
 assert_json_field "$line1" '.type'             "null"                 "line1 type=null for normal message"
-ts1="$(printf '%s' "$line1" | /usr/bin/jq -r '.timestamp' 2>/dev/null)" || true
+ts1="$(printf '%s' "$line1" | "$_JQ" -r '.timestamp' 2>/dev/null)" || true
 assert_contains "$ts1" "T" "line1 timestamp is ISO8601 (contains T)"
 
 # ---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ assert_json_field "$sentinel_line" '.sender'           "initiator"     "sentinel
 printf '\n# --- all lines valid JSON ---\n'
 
 total_lines="$(wc -l < "$MESSAGES_LOG" | tr -d ' ')"
-valid_lines="$(< "$MESSAGES_LOG" /usr/bin/jq -c '.' 2>/dev/null | wc -l | tr -d ' ')"
+valid_lines="$(< "$MESSAGES_LOG" "$_JQ" -c '.' 2>/dev/null | wc -l | tr -d ' ')"
 assert_eq "$valid_lines" "$total_lines" "all $total_lines lines parse as valid JSON"
 
 # ---------------------------------------------------------------------------

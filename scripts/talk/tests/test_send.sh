@@ -108,7 +108,7 @@ _create_connected_session() {
     # Patch: override initiator and peer with known test PIDs; set status=connected.
     # This decouples the test from actual process-hierarchy PIDs so _TALK_CALLER_PID
     # overrides are fully predictable.
-    /usr/bin/jq \
+    "$_JQ" \
         --arg status    "connected"           \
         --arg initiator "$TEST_INITIATOR_PID" \
         --arg peer      "$TEST_PEER_PID"      \
@@ -128,7 +128,7 @@ _patch_session_status() {
     local session_json="$TEST_BASE_DIR/$pair_code/session.json"
     local tmp_file="$TEST_BASE_DIR/$pair_code/session.json.tmp.patch.$$"
 
-    /usr/bin/jq --arg status "$new_status" \
+    "$_JQ" --arg status "$new_status" \
         '. + {status: $status}' \
         "$session_json" > "$tmp_file" 2>/dev/null \
         && mv -f "$tmp_file" "$session_json" 2>/dev/null
