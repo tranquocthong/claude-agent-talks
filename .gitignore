@@ -37,3 +37,7 @@ node_modules/
 !.claude/
 !.claude/commands/
 !.claude/commands/**
+
+# Python bytecode
+__pycache__/
+*.pyc
