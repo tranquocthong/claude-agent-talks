@@ -2,7 +2,7 @@
 # session.sh — Session directory management and atomic metadata writes.
 #
 # Requires: errors.sh must be sourced before this file.
-# Requires: jq (/usr/bin/jq) and date (POSIX-compatible).
+# Requires: jq (resolved from PATH, override with $_JQ) and date (POSIX-compatible).
 #
 # Provides:
 #   create_session_dir <pair_code>
@@ -32,7 +32,7 @@ _SESSION_SH_LOADED=1
 # TALK_SESSIONS_BASE is read at call time (not cached at source time) so that
 # test scripts can set it after sourcing.
 
-_JQ="${_JQ:-/usr/bin/jq}"
+_JQ="${_JQ:-$(command -v jq 2>/dev/null || printf /usr/bin/jq)}"
 
 # ---------------------------------------------------------------------------
 # create_session_dir: initialize base and per-session directories.

@@ -50,6 +50,35 @@ if [ -z "$question" ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# Remote mode (FR-016, FR-017, FR-018, change-001): when TALK_HOST_URL is
+# configured, talks-server creates the session and issues a 16-char pair code
+# plus the initiator's role token. The token is stored locally (mode 600) so
+# later send/end/watch calls on this machine authenticate as the initiator.
+# ---------------------------------------------------------------------------
+. "$LIB_DIR/remote.sh"
+if talk_remote_wanted_for_new; then
+    host="$(talk_remote_host)"
+    if ! talk_remote_call POST "${host}/v1/sessions" \
+            "{\"question\": $(talk_json_str "$question")}" "" 20 || \
+       [ "$TR_STATUS" != "201" ]; then
+        talk_remote_fail "$host"
+    fi
+    pair_code="$(printf '%s' "$TR_BODY" | "$_JQ" -r '.pair_code // empty' 2>/dev/null)"
+    token="$(printf '%s' "$TR_BODY" | "$_JQ" -r '.token // empty' 2>/dev/null)"
+    if ! talk_is_remote_code "$pair_code" || [ -z "$token" ]; then
+        TR_STATUS="invalid"
+        talk_remote_fail "$host"
+    fi
+    if ! talk_remote_save_record "$pair_code" "$host" "initiator" "$token"; then
+        printf 'new.sh: failed to save remote token record for "%s"\n' "$pair_code" >&2
+        exit 1
+    fi
+    printf 'Phiên chat đã tạo. Pair code: %s. Chia sẻ code này cho agent kia để ghép vào.\n' \
+        "$pair_code"
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------
 # Generate a unique pair code (FR-002).
 # generate_pair_code scans TALK_SESSIONS_BASE for collisions and retries up
 # to 10 times; fails with a message to stderr on exhaustion.

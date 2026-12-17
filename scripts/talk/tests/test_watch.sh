@@ -124,7 +124,7 @@ _create_session() {
     local pc="$1"
     local dir="$TEST_BASE_DIR/$pc"
     mkdir -p "$dir"
-    /usr/bin/jq -n \
+    "$_JQ" -n \
         --arg pair_code    "$pc" \
         --arg created_at   "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         --arg msg_log_path "$dir/messages.log" \
@@ -405,7 +405,7 @@ assert_contains "$err6_contents" "warning" \
 # to determine the next sequence_number; the corrupted line at the tail would
 # make jq fail and reset the counter to seq=1, which the watcher would skip
 # (already at last_seq=1). Writing seq=2 directly is the correct test input.
-/usr/bin/jq -cn \
+"$_JQ" -cn \
     --arg session_id "$pc6" \
     --arg sender    "peer" \
     --arg content   "After corrupted line" \

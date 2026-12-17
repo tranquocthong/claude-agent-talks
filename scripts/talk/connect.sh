@@ -63,6 +63,37 @@ if [ -z "$pair_code" ]; then
     exit 1
 fi
 
+# ---------------------------------------------------------------------------
+# Remote mode (FR-016, FR-018, FR-019, change-001): a 16-char code is a
+# talks-server session. The server performs the waiting -> connected
+# transition atomically and returns the peer's role token + opening message.
+# A 6-char code always takes the local path below.
+# ---------------------------------------------------------------------------
+. "$LIB_DIR/remote.sh"
+if talk_is_remote_code "$pair_code"; then
+    host="$(talk_remote_host)"
+    if [ -z "$host" ]; then
+        talk_fail "$ERR_TALK_REMOTE_UNAVAILABLE" \
+            "Pair code '${pair_code}' là phiên remote nhưng máy này chưa cấu hình TALK_HOST_URL (env hoặc ~/.claude/talk.conf)."
+    fi
+    if ! talk_remote_call POST "${host}/v1/sessions/${pair_code}/connect" '{}' "" 20 || \
+       [ "$TR_STATUS" != "200" ]; then
+        talk_remote_fail "$host"
+    fi
+    token="$(printf '%s' "$TR_BODY" | "$_JQ" -r '.token // empty' 2>/dev/null)"
+    opening_content="$(printf '%s' "$TR_BODY" | "$_JQ" -r '.opening // empty' 2>/dev/null)"
+    if [ -z "$token" ]; then
+        TR_STATUS="invalid"
+        talk_remote_fail "$host"
+    fi
+    if ! talk_remote_save_record "$pair_code" "$host" "peer" "$token"; then
+        printf 'connect.sh: failed to save remote token record for "%s"\n' "$pair_code" >&2
+        exit 1
+    fi
+    printf 'Đã kết nối phiên %s. Tin nhắn mở đầu: "%s"\n' "$pair_code" "$opening_content"
+    exit 0
+fi
+
 sessions_base="${TALK_SESSIONS_BASE:-$HOME/.claude/talk-sessions}"
 session_dir="${sessions_base}/${pair_code}"
 session_json="${session_dir}/session.json"
@@ -79,7 +110,7 @@ fi
 # ---------------------------------------------------------------------------
 # Read current session status and enforce state guards (FR-005, FR-012, FR-013).
 # ---------------------------------------------------------------------------
-current_status="$(/usr/bin/jq -r '.status // empty' "$session_json" 2>/dev/null)"
+current_status="$("$_JQ" -r '.status // empty' "$session_json" 2>/dev/null)"
 
 case "$current_status" in
     connected)
@@ -110,9 +141,9 @@ esac
 # we perform the update directly with jq + atomic mv, following the same
 # temp-file / rename pattern that atomic_write_session_json uses.
 # ---------------------------------------------------------------------------
-existing_initiator="$(/usr/bin/jq -r '.initiator // empty' "$session_json" 2>/dev/null)"
-existing_created_at="$(/usr/bin/jq -r '.created_at // empty' "$session_json" 2>/dev/null)"
-existing_msg_log_path="$(/usr/bin/jq -r '.message_log_path // empty' "$session_json" 2>/dev/null)"
+existing_initiator="$("$_JQ" -r '.initiator // empty' "$session_json" 2>/dev/null)"
+existing_created_at="$("$_JQ" -r '.created_at // empty' "$session_json" 2>/dev/null)"
+existing_msg_log_path="$("$_JQ" -r '.message_log_path // empty' "$session_json" 2>/dev/null)"
 
 if [ -z "$existing_initiator" ] || [ -z "$existing_created_at" ]; then
     printf 'connect.sh: session.json is missing required fields for pair code "%s"\n' \
@@ -131,7 +162,7 @@ fi
 # the appropriate error — the window between this re-read and the mv is too
 # small to fully close in plain bash, but this greatly reduces the risk.
 # ---------------------------------------------------------------------------
-recheck_status="$(/usr/bin/jq -r '.status // empty' "$session_json" 2>/dev/null)"
+recheck_status="$("$_JQ" -r '.status // empty' "$session_json" 2>/dev/null)"
 if [ "$recheck_status" != "waiting" ]; then
     case "$recheck_status" in
         connected)
@@ -165,7 +196,7 @@ peer="$(get_stable_agent_id)"
 # ---------------------------------------------------------------------------
 tmp_file="${session_dir}/session.json.tmp.$$.${RANDOM}"
 
-if ! /usr/bin/jq -n \
+if ! "$_JQ" -n \
         --arg pair_code         "$pair_code"              \
         --arg created_at        "$existing_created_at"    \
         --arg status            "connected"               \
@@ -209,7 +240,7 @@ if [ -z "$opening_msg_line" ]; then
 fi
 
 opening_content="$(printf '%s' "$opening_msg_line" | \
-    /usr/bin/jq -r '.content // empty' 2>/dev/null)"
+    "$_JQ" -r '.content // empty' 2>/dev/null)"
 
 # ---------------------------------------------------------------------------
 # Output: connection confirmation + opening message (FR-006).

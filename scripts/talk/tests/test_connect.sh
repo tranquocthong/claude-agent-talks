@@ -99,7 +99,7 @@ _patch_session_status() {
         peer_json="\"$new_peer\""
     fi
 
-    /usr/bin/jq \
+    "$_JQ" \
         --arg status "$new_status" \
         --argjson peer "$peer_json" \
         '. + {status: $status, peer: $peer}' \
@@ -141,7 +141,7 @@ ORIGINAL_PEER="peer-already-connected-$$"
 _patch_session_status "$PAIR_FULL" "connected" "$ORIGINAL_PEER"
 
 # Capture the peer value before calling connect (must remain unchanged after)
-peer_before="$(/usr/bin/jq -r '.peer // empty' "$TEST_BASE_DIR/$PAIR_FULL/session.json" 2>/dev/null)"
+peer_before="$("$_JQ" -r '.peer // empty' "$TEST_BASE_DIR/$PAIR_FULL/session.json" 2>/dev/null)"
 
 tc008_exit=0
 tc008_stderr="$(TALK_SESSIONS_BASE="$TEST_BASE_DIR" sh "$CONNECT_SH" "$PAIR_FULL" 2>&1 >/dev/null)" \
@@ -152,7 +152,7 @@ assert_contains "$tc008_stderr" "ERR_TALK_SESSION_FULL" \
     "TC-008: stderr contains ERR_TALK_SESSION_FULL"
 
 # Confirm peer field is unchanged (original peer was not overwritten)
-peer_after="$(/usr/bin/jq -r '.peer // empty' "$TEST_BASE_DIR/$PAIR_FULL/session.json" 2>/dev/null)"
+peer_after="$("$_JQ" -r '.peer // empty' "$TEST_BASE_DIR/$PAIR_FULL/session.json" 2>/dev/null)"
 assert_eq "$peer_after" "$peer_before" \
     "TC-008: session.json.peer unchanged after rejected connect"
 
@@ -193,9 +193,9 @@ fi
 SESSION_JSON_CONNECT="$TEST_BASE_DIR/$PAIR_CONNECT/session.json"
 
 # Capture pre-connect values that must remain unchanged after connect
-created_at_before="$(/usr/bin/jq -r '.created_at // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
-initiator_before="$(/usr/bin/jq -r '.initiator // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
-pair_code_before="$(/usr/bin/jq -r '.pair_code // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
+created_at_before="$("$_JQ" -r '.created_at // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
+initiator_before="$("$_JQ" -r '.initiator // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
+pair_code_before="$("$_JQ" -r '.pair_code // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
 
 # Run connect.sh; capture stdout and stderr separately
 _stderr_tmp="$TEST_BASE_DIR/_tc002_stderr_$$"
@@ -216,13 +216,13 @@ assert_contains "$tc002_stdout" "Đã kết nối" \
     "TC-002: stdout contains connection confirmation"
 
 # Verify session.json updated correctly
-json_after="$(/usr/bin/jq -c '.' "$SESSION_JSON_CONNECT" 2>/dev/null)"
+json_after="$("$_JQ" -c '.' "$SESSION_JSON_CONNECT" 2>/dev/null)"
 
 assert_json_field "$json_after" '.status' "connected" \
     "TC-002: session.json status=connected after connect"
 
 # peer must be set (non-null, non-empty)
-peer_after_connect="$(/usr/bin/jq -r '.peer // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
+peer_after_connect="$("$_JQ" -r '.peer // empty' "$SESSION_JSON_CONNECT" 2>/dev/null)"
 TEST_NUM=$((TEST_NUM + 1))
 if [ -n "$peer_after_connect" ] && [ "$peer_after_connect" != "null" ]; then
     printf 'ok %d - TC-002: session.json.peer is set after connect\n' "$TEST_NUM"

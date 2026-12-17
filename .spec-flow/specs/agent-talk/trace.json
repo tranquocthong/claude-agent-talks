@@ -1,7 +1,7 @@
 {
   "feature": "agent-talk",
-  "generatedFrom": "/Users/travistran/git/per/claude-agent-talks/.spec-flow/specs/agent-talk/SD.md",
-  "generatedAt": "2026-07-08T05:24:37.199Z",
+  "generatedFrom": ".spec-flow/specs/agent-talk/SD.md",
+  "generatedAt": "2026-12-17T08:22:52.871Z",
   "nodes": {
     "fr": [
       {
@@ -93,6 +93,54 @@
         "text": "Tin nhắn gửi trong lúc bên nhận chưa kịp đọc phải được xếp hàng đúng thứ tự trong `messages.log` (không cần ACK); bên nhận đọc đầy đủ khi watcher fire attention.",
         "priority": "Should Have",
         "source": "SRS Rules"
+      },
+      {
+        "id": "FR-016",
+        "text": "Chọn chế độ: `/talk:new` chạy remote khi có `TALK_HOST_URL` (biến môi trường, hoặc dòng `TALK_HOST_URL=` trong `~/.claude/talk.conf`; env thắng file) và `TALK_MODE` khác `local`. `/talk:connect` chạy remote khi có `TALK_HOST_URL` và pair code đúng dạng remote (16 ký tự). `/talk:send`, `/talk:end`, watcher chạy remote khi máy có bản ghi token cho pair code đó. Không cấu hình gì thì hành vi local giữ nguyên 100%.",
+        "priority": "Must Have",
+        "source": "change-001"
+      },
+      {
+        "id": "FR-017",
+        "text": "Ở remote mode, pair code do server sinh: 16 ký tự từ cùng charset 31 ký tự của local mode, nguồn ngẫu nhiên an toàn mật mã (khoảng 79 bit), không trùng phiên đang có.",
+        "priority": "Must Have",
+        "source": "change-001 (quyết định user 2026-12-17)"
+      },
+      {
+        "id": "FR-018",
+        "text": "Server cấp token vai trò ngẫu nhiên (≥ 256 bit) cho initiator lúc `new` và cho peer lúc `connect`, chỉ lưu SHA-256 của token. Client lưu token tại `~/.claude/talk-remote/<pair_code>.json` (quyền 600). Gửi tin, kết thúc phiên, đọc tin đều phải kèm token đúng; vai trò người gửi suy ra từ token, không từ PID. Token sai hoặc thiếu → ERR_TALK_FORBIDDEN, không ghi gì.",
+        "priority": "Must Have",
+        "source": "change-001"
+      },
+      {
+        "id": "FR-019",
+        "text": "Server tự xếp hàng mọi thay đổi trạng thái: `sequence_number` duy nhất và liên tục dưới tải đồng thời; chuyển `waiting → connected` nguyên tử (trong nhiều `connect` đồng thời chỉ đúng một bên thắng, các bên còn lại nhận ERR_TALK_SESSION_FULL); `end` hai lần là idempotent như local.",
+        "priority": "Must Have",
+        "source": "change-001"
+      },
+      {
+        "id": "FR-020",
+        "text": "Server phục vụ long-poll đọc tin: trả ngay khi có tin `sequence_number > after`, nếu không giữ request tối đa `wait` giây (trần 25 giây). Watcher remote in ra stdout đúng format local (`[<sender>] <content>`, `[Session Ended] Phiên chat đã kết thúc.`), giữ bộ lọc self-echo, thoát 0 khi gặp sentinel; lỗi mạng tạm thời thì thử lại với backoff (tối đa 30 giây/lần) và không thoát.",
+        "priority": "Must Have",
+        "source": "change-001"
+      },
+      {
+        "id": "FR-021",
+        "text": "Server giới hạn tần suất theo IP client (lấy `CF-Connecting-IP` khi bật tin header Cloudflare, ngược lại lấy địa chỉ socket): giới hạn tổng số request mỗi phút và giới hạn riêng chặt hơn cho request thất bại (pair code sai, token sai). Vượt giới hạn → ERR_TALK_RATE_LIMITED.",
+        "priority": "Must Have",
+        "source": "change-001 (quyết định user 2026-12-17)"
+      },
+      {
+        "id": "FR-022",
+        "text": "Shared secret tùy chọn (opt-in): server có `TALK_SHARED_SECRET` thì mọi request trừ `/healthz` phải mang header `X-Talk-Secret` khớp (so sánh constant-time), sai → ERR_TALK_FORBIDDEN. Client gửi header khi cấu hình `TALK_SHARED_SECRET`; gửi thêm header Cloudflare Access service token khi cấu hình `TALK_CF_ACCESS_CLIENT_ID`/`TALK_CF_ACCESS_CLIENT_SECRET`.",
+        "priority": "Should Have",
+        "source": "change-001"
+      },
+      {
+        "id": "FR-023",
+        "text": "Remote mode báo lỗi rõ ràng: server không kết nối được, trả 5xx hoặc response không hợp lệ → ERR_TALK_REMOTE_UNAVAILABLE, exit 1, không ghi bản ghi token nào. Lỗi nghiệp vụ dùng cùng mã ERR_TALK_* và cùng câu thông báo tiếng Việt như local. Nội dung tin quá 64 KiB → ERR_TALK_MESSAGE_TOO_LARGE.",
+        "priority": "Must Have",
+        "source": "change-001"
       }
     ],
     "tc": [
@@ -149,6 +197,54 @@
         "flow": "Gửi tin nhắn vào phiên ended",
         "text": "Gửi sau khi phiên đã kết thúc",
         "expected": "Lỗi ERR_TALK_SESSION_ENDED; không có dòng mới nào được append vào `messages.log`"
+      },
+      {
+        "id": "TC-010",
+        "flow": "Remote new + connect",
+        "text": "Hai \"máy\" (hai state dir khác nhau) tạo và ghép phiên qua server",
+        "expected": "Code dài 16 ký tự đúng charset; B nhận đúng tin mở đầu; mỗi bên có file token quyền 600 đúng role; server `session.json` status=`connected`, initiator/peer dạng `sha256:`"
+      },
+      {
+        "id": "TC-011",
+        "flow": "Remote send + watcher",
+        "text": "Gửi qua lại, watcher in đúng format, sentinel thoát",
+        "expected": "Watcher A in `[peer] <content>` cho tin của B, không in tin của chính A; in `[Session Ended] Phiên chat đã kết thúc.` rồi thoát 0; seq liên tục"
+      },
+      {
+        "id": "TC-012",
+        "flow": "Remote connect lỗi",
+        "text": "Code không tồn tại / phiên full / phiên ended",
+        "expected": "Lần lượt ERR_TALK_SESSION_NOT_FOUND, ERR_TALK_SESSION_FULL, ERR_TALK_SESSION_ENDED; không ghi file token"
+      },
+      {
+        "id": "TC-013",
+        "flow": "Remote token sai",
+        "text": "Gửi tin bằng token sai",
+        "expected": "ERR_TALK_FORBIDDEN; `messages.log` ở server không thêm dòng"
+      },
+      {
+        "id": "TC-014",
+        "flow": "Rate limit",
+        "text": "Vượt giới hạn request thất bại",
+        "expected": "Sau ngưỡng: ERR_TALK_RATE_LIMITED (HTTP 429)"
+      },
+      {
+        "id": "TC-015",
+        "flow": "Shared secret",
+        "text": "Server bật `TALK_SHARED_SECRET`",
+        "expected": "Không có secret → ERR_TALK_FORBIDDEN; có secret → thành công; `/healthz` luôn 200"
+      },
+      {
+        "id": "TC-016",
+        "flow": "Server không tới được + local không đổi",
+        "text": "`TALK_HOST_URL` trỏ cổng đóng; sau đó bỏ cấu hình",
+        "expected": "Có cấu hình: ERR_TALK_REMOTE_UNAVAILABLE, không có file token; không cấu hình: pair code 6 ký tự, phiên local như TC-001"
+      },
+      {
+        "id": "TC-017",
+        "flow": "Seq dưới tải đồng thời qua server",
+        "text": "Nhiều request gửi tin song song",
+        "expected": "`sequence_number` 1..41 duy nhất, liên tục"
       }
     ],
     "nfr": [
@@ -161,8 +257,20 @@
       {
         "id": "NFR-002",
         "category": "Infrastructure",
-        "text": "Skill không được yêu cầu hạ tầng bổ sung ngoài filesystem cục bộ; không cần server, không cần network, không cần daemon riêng.",
-        "target": "Hoàn toàn self-contained, chỉ dùng filesystem local."
+        "text": "Local mode không được yêu cầu hạ tầng bổ sung ngoài filesystem cục bộ; không cần server, không cần network, không cần daemon riêng. Remote mode là tùy chọn và chỉ cần thêm `curl` ở client.",
+        "target": "Local mode self-contained, chỉ dùng filesystem local."
+      },
+      {
+        "id": "NFR-003",
+        "category": "Security",
+        "text": "Remote mode: pair code không dò được trong thực tế; token vai trò không lưu dạng rõ ở server; giới hạn kích thước request; không log nội dung tin nhắn hay token.",
+        "target": "Pair code ≥ 75 bit entropy; token ≥ 256 bit; body ≤ 128 KiB; nội dung tin ≤ 64 KiB."
+      },
+      {
+        "id": "NFR-004",
+        "category": "Deployability",
+        "text": "talks-server chạy được bằng một container duy nhất, chỉ dùng Python stdlib, chạy user không phải root, dữ liệu nằm trong một volume; có Dockerfile, docker-compose (server + cloudflared) và checklist triển khai. Latency remote: watcher nhận tin trong vòng 1 giây cộng RTT mạng.",
+        "target": "1 image, 0 dependency ngoài stdlib; healthcheck `/healthz`."
       }
     ],
     "errors": [
@@ -185,6 +293,31 @@
         "code": "ERR_TALK_SESSION_ENDED",
         "http": "1",
         "trigger": "Gửi tin nhắn hoặc `/talk:connect` vào phiên đã ở trạng thái `ended`"
+      },
+      {
+        "code": "ERR_TALK_FORBIDDEN",
+        "http": "1 (HTTP 401/403)",
+        "trigger": "Remote: token vai trò sai/thiếu, hoặc shared secret sai/thiếu khi server bật"
+      },
+      {
+        "code": "ERR_TALK_RATE_LIMITED",
+        "http": "1 (HTTP 429)",
+        "trigger": "Remote: client vượt giới hạn tần suất của server"
+      },
+      {
+        "code": "ERR_TALK_REMOTE_UNAVAILABLE",
+        "http": "1",
+        "trigger": "Remote: không kết nối được `TALK_HOST_URL`, server trả 5xx hoặc response không hợp lệ"
+      },
+      {
+        "code": "ERR_TALK_BAD_REQUEST",
+        "http": "1 (HTTP 400/404)",
+        "trigger": "Remote: body JSON không hợp lệ, `content` rỗng, hoặc endpoint không tồn tại (client chuẩn không gặp vì đã kiểm tra trước khi gửi)"
+      },
+      {
+        "code": "ERR_TALK_MESSAGE_TOO_LARGE",
+        "http": "1 (HTTP 413)",
+        "trigger": "Remote: nội dung tin hoặc câu hỏi mở đầu vượt 64 KiB"
       }
     ],
     "states": [
@@ -200,680 +333,55 @@
         "name": "`ended`",
         "meaning": "Phiên đã kết thúc, không nhận tin nhắn mới"
       }
-    ],
-    "tasks": [
-      {
-        "id": "1",
-        "title": "Create filesystem session storage structure",
-        "status": "done"
-      },
-      {
-        "id": "2",
-        "title": "Implement pair code generation with collision detection",
-        "status": "done"
-      },
-      {
-        "id": "3",
-        "title": "Build /talk:new command handler",
-        "status": "done"
-      },
-      {
-        "id": "4",
-        "title": "Build /talk:connect command handler",
-        "status": "done"
-      },
-      {
-        "id": "5",
-        "title": "Implement message append handler with sequence numbering",
-        "status": "done"
-      },
-      {
-        "id": "6",
-        "title": "Build filesystem watcher with polling or OS-native events",
-        "status": "done"
-      },
-      {
-        "id": "7",
-        "title": "Build /talk:end command handler with sentinel row",
-        "status": "done"
-      },
-      {
-        "id": "8",
-        "title": "Implement error code enum and user-friendly error messages",
-        "status": "done"
-      },
-      {
-        "id": "9",
-        "title": "Create slash command registration and skill manifest",
-        "status": "done"
-      },
-      {
-        "id": "10",
-        "title": "Write comprehensive test suite covering all critical test cases (TC-001 through TC-009)",
-        "status": "in-progress"
-      }
-    ],
-    "files": [
-      {
-        "path": "scripts/talk/lib/errors.sh"
-      },
-      {
-        "path": "scripts/talk/lib/session.sh"
-      },
-      {
-        "path": "scripts/talk/lib/message.sh"
-      },
-      {
-        "path": "scripts/talk/tests/helpers.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_session.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_message.sh"
-      },
-      {
-        "path": "scripts/talk/lib/pair_code.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_pair_code.sh"
-      },
-      {
-        "path": "scripts/talk/new.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_new.sh"
-      },
-      {
-        "path": ".claude/commands/talk/new.md"
-      },
-      {
-        "path": "scripts/talk/connect.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_connect.sh"
-      },
-      {
-        "path": ".claude/commands/talk/connect.md"
-      },
-      {
-        "path": "scripts/talk/send.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_send.sh"
-      },
-      {
-        "path": ".claude/commands/talk/send.md"
-      },
-      {
-        "path": "scripts/talk/lib/agent_id.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_agent_id.sh"
-      },
-      {
-        "path": "scripts/talk/watch.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_watch.sh"
-      },
-      {
-        "path": "scripts/talk/end.sh"
-      },
-      {
-        "path": "scripts/talk/tests/test_end.sh"
-      },
-      {
-        "path": ".claude/commands/talk/end.md"
-      },
-      {
-        "path": ".claude/commands/talk/README.md"
-      },
-      {
-        "path": "scripts/talk/tests/test_stress.sh"
-      }
     ]
   },
   "links": [
-    {
-      "from": "FR-001",
-      "to": "TC-003",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-002",
-      "to": "TC-001",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-003",
-      "to": "TC-001",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-004",
-      "to": "TC-001",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-005",
-      "to": "TC-002",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-006",
-      "to": "TC-002",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-007",
-      "to": "TC-004",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-008",
-      "to": "TC-004",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-010",
-      "to": "TC-005",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-010",
-      "to": "TC-006",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-011",
-      "to": "TC-005",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-011",
-      "to": "TC-006",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-012",
-      "to": "TC-007",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-013",
-      "to": "TC-008",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-014",
-      "to": "TC-009",
-      "type": "fr-tc"
-    },
-    {
-      "from": "FR-015",
-      "to": "TC-004",
-      "type": "fr-tc"
-    },
-    {
-      "from": "AC3",
-      "to": "FR-001",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC1",
-      "to": "FR-002",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC1",
-      "to": "FR-003",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC1",
-      "to": "FR-004",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC2",
-      "to": "FR-005",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC2",
-      "to": "FR-006",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC4",
-      "to": "FR-007",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC4",
-      "to": "FR-008",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC5",
-      "to": "FR-010",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC5",
-      "to": "FR-011",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC6",
-      "to": "FR-012",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC6",
-      "to": "FR-013",
-      "type": "src-fr"
-    },
-    {
-      "from": "AC7",
-      "to": "FR-014",
-      "type": "src-fr"
-    },
-    {
-      "from": "1",
-      "to": "scripts/talk/lib/errors.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/lib/errors.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "1",
-      "to": "scripts/talk/lib/session.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/lib/session.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "1",
-      "to": "scripts/talk/lib/message.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/lib/message.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "1",
-      "to": "scripts/talk/tests/helpers.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/tests/helpers.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "1",
-      "to": "scripts/talk/tests/test_session.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/tests/test_session.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "1",
-      "to": "scripts/talk/tests/test_message.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/tests/test_message.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "2",
-      "to": "scripts/talk/lib/pair_code.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/lib/pair_code.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "2",
-      "to": "scripts/talk/tests/test_pair_code.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/tests/test_pair_code.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "3",
-      "to": "scripts/talk/new.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/new.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "3",
-      "to": "scripts/talk/tests/test_new.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "scripts/talk/tests/test_new.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "3",
-      "to": ".claude/commands/talk/new.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-002",
-      "to": ".claude/commands/talk/new.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "4",
-      "to": "scripts/talk/connect.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-005",
-      "to": "scripts/talk/connect.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "4",
-      "to": "scripts/talk/tests/test_connect.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-005",
-      "to": "scripts/talk/tests/test_connect.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "4",
-      "to": ".claude/commands/talk/connect.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-005",
-      "to": ".claude/commands/talk/connect.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "5",
-      "to": "scripts/talk/send.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": "scripts/talk/send.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "5",
-      "to": "scripts/talk/tests/test_send.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": "scripts/talk/tests/test_send.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "5",
-      "to": ".claude/commands/talk/send.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": ".claude/commands/talk/send.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "5",
-      "to": "scripts/talk/lib/agent_id.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": "scripts/talk/lib/agent_id.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "5",
-      "to": "scripts/talk/tests/test_agent_id.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": "scripts/talk/tests/test_agent_id.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "5",
-      "to": "scripts/talk/new.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": "scripts/talk/new.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "5",
-      "to": "scripts/talk/connect.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": "scripts/talk/connect.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "6",
-      "to": "scripts/talk/watch.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-008",
-      "to": "scripts/talk/watch.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "6",
-      "to": "scripts/talk/tests/test_watch.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-008",
-      "to": "scripts/talk/tests/test_watch.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "6",
-      "to": ".claude/commands/talk/connect.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-008",
-      "to": ".claude/commands/talk/connect.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "6",
-      "to": ".claude/commands/talk/new.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-008",
-      "to": ".claude/commands/talk/new.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "6",
-      "to": "scripts/talk/connect.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-008",
-      "to": "scripts/talk/connect.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "7",
-      "to": "scripts/talk/end.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-010",
-      "to": "scripts/talk/end.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "7",
-      "to": "scripts/talk/tests/test_end.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-010",
-      "to": "scripts/talk/tests/test_end.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "7",
-      "to": ".claude/commands/talk/end.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-010",
-      "to": ".claude/commands/talk/end.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "9",
-      "to": ".claude/commands/talk/README.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-004",
-      "to": ".claude/commands/talk/README.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "9",
-      "to": ".claude/commands/talk/new.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-004",
-      "to": ".claude/commands/talk/new.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "9",
-      "to": ".claude/commands/talk/connect.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-004",
-      "to": ".claude/commands/talk/connect.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "9",
-      "to": ".claude/commands/talk/send.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-004",
-      "to": ".claude/commands/talk/send.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "9",
-      "to": ".claude/commands/talk/end.md",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-004",
-      "to": ".claude/commands/talk/end.md",
-      "type": "fr-file"
-    },
-    {
-      "from": "10",
-      "to": "scripts/talk/tests/test_stress.sh",
-      "type": "task-file"
-    },
-    {
-      "from": "FR-007",
-      "to": "scripts/talk/tests/test_stress.sh",
-      "type": "fr-file"
-    },
-    {
-      "from": "FR-002",
-      "to": "1",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-002",
-      "to": "2",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-002",
-      "to": "3",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-005",
-      "to": "4",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-007",
-      "to": "5",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-008",
-      "to": "6",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-010",
-      "to": "7",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-004",
-      "to": "9",
-      "type": "fr-task"
-    },
-    {
-      "from": "FR-007",
-      "to": "10",
-      "type": "fr-task"
-    }
+    {"from":"FR-001","to":"TC-003","type":"fr-tc"},
+    {"from":"FR-002","to":"TC-001","type":"fr-tc"},
+    {"from":"FR-003","to":"TC-001","type":"fr-tc"},
+    {"from":"FR-004","to":"TC-001","type":"fr-tc"},
+    {"from":"FR-005","to":"TC-002","type":"fr-tc"},
+    {"from":"FR-005","to":"TC-010","type":"fr-tc"},
+    {"from":"FR-006","to":"TC-002","type":"fr-tc"},
+    {"from":"FR-006","to":"TC-010","type":"fr-tc"},
+    {"from":"FR-007","to":"TC-004","type":"fr-tc"},
+    {"from":"FR-007","to":"TC-011","type":"fr-tc"},
+    {"from":"FR-008","to":"TC-004","type":"fr-tc"},
+    {"from":"FR-010","to":"TC-005","type":"fr-tc"},
+    {"from":"FR-010","to":"TC-006","type":"fr-tc"},
+    {"from":"FR-011","to":"TC-005","type":"fr-tc"},
+    {"from":"FR-011","to":"TC-006","type":"fr-tc"},
+    {"from":"FR-011","to":"TC-011","type":"fr-tc"},
+    {"from":"FR-012","to":"TC-007","type":"fr-tc"},
+    {"from":"FR-012","to":"TC-012","type":"fr-tc"},
+    {"from":"FR-013","to":"TC-008","type":"fr-tc"},
+    {"from":"FR-013","to":"TC-012","type":"fr-tc"},
+    {"from":"FR-014","to":"TC-009","type":"fr-tc"},
+    {"from":"FR-015","to":"TC-004","type":"fr-tc"},
+    {"from":"FR-016","to":"TC-010","type":"fr-tc"},
+    {"from":"FR-016","to":"TC-016","type":"fr-tc"},
+    {"from":"FR-017","to":"TC-010","type":"fr-tc"},
+    {"from":"FR-018","to":"TC-010","type":"fr-tc"},
+    {"from":"FR-018","to":"TC-013","type":"fr-tc"},
+    {"from":"FR-019","to":"TC-012","type":"fr-tc"},
+    {"from":"FR-019","to":"TC-017","type":"fr-tc"},
+    {"from":"FR-020","to":"TC-011","type":"fr-tc"},
+    {"from":"FR-021","to":"TC-014","type":"fr-tc"},
+    {"from":"FR-022","to":"TC-015","type":"fr-tc"},
+    {"from":"FR-023","to":"TC-012","type":"fr-tc"},
+    {"from":"FR-023","to":"TC-016","type":"fr-tc"},
+    {"from":"AC3","to":"FR-001","type":"src-fr"},
+    {"from":"AC1","to":"FR-002","type":"src-fr"},
+    {"from":"AC1","to":"FR-003","type":"src-fr"},
+    {"from":"AC1","to":"FR-004","type":"src-fr"},
+    {"from":"AC2","to":"FR-005","type":"src-fr"},
+    {"from":"AC2","to":"FR-006","type":"src-fr"},
+    {"from":"AC4","to":"FR-007","type":"src-fr"},
+    {"from":"AC4","to":"FR-008","type":"src-fr"},
+    {"from":"AC5","to":"FR-010","type":"src-fr"},
+    {"from":"AC5","to":"FR-011","type":"src-fr"},
+    {"from":"AC6","to":"FR-012","type":"src-fr"},
+    {"from":"AC6","to":"FR-013","type":"src-fr"},
+    {"from":"AC7","to":"FR-014","type":"src-fr"}
   ]
 }

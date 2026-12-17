@@ -102,7 +102,7 @@ _create_connected_session() {
     tmp_file="$TEST_BASE_DIR/$pair_code/session.json.tmp.patch.$$"
 
     # Patch: override initiator and peer with known test PIDs; set status=connected.
-    /usr/bin/jq \
+    "$_JQ" \
         --arg status    "connected"           \
         --arg initiator "$TEST_INITIATOR_PID" \
         --arg peer      "$TEST_PEER_PID"      \
@@ -151,10 +151,10 @@ fi
 SESSION_JSON_TC005="$TEST_BASE_DIR/$PAIR_TC005/session.json"
 
 # Capture pre-end values that must be preserved
-pair_code_before_tc005="$(/usr/bin/jq -r '.pair_code   // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
-created_at_before_tc005="$(/usr/bin/jq -r '.created_at // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
-initiator_before_tc005="$(/usr/bin/jq -r '.initiator  // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
-peer_before_tc005="$(/usr/bin/jq -r '.peer       // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
+pair_code_before_tc005="$("$_JQ" -r '.pair_code   // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
+created_at_before_tc005="$("$_JQ" -r '.created_at // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
+initiator_before_tc005="$("$_JQ" -r '.initiator  // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
+peer_before_tc005="$("$_JQ" -r '.peer       // empty' "$SESSION_JSON_TC005" 2>/dev/null)"
 
 # Capture line count before (seq=1 only at this point)
 lines_before_tc005="$(wc -l < "$TEST_BASE_DIR/$PAIR_TC005/messages.log" 2>/dev/null | tr -d ' ')"
@@ -172,7 +172,7 @@ assert_contains "$tc005_stdout" "$PAIR_TC005" \
     "TC-005: stdout contains the pair_code"
 
 # session.json must show status=ended
-json_tc005="$(/usr/bin/jq -c '.' "$SESSION_JSON_TC005" 2>/dev/null)"
+json_tc005="$("$_JQ" -c '.' "$SESSION_JSON_TC005" 2>/dev/null)"
 assert_json_field "$json_tc005" '.status' "ended" \
     "TC-005: session.json status=ended after initiator end"
 
@@ -201,7 +201,7 @@ assert_json_field "$sentinel_tc005" '.type'            "session_ended"  \
 assert_json_field "$sentinel_tc005" '.content'         "null"           \
     "TC-005: sentinel content=null"
 expected_seq_tc005="$((lines_before_tc005 + 1))"
-actual_seq_tc005="$(/usr/bin/jq -r '.sequence_number // empty' \
+actual_seq_tc005="$("$_JQ" -r '.sequence_number // empty' \
     "$TEST_BASE_DIR/$PAIR_TC005/messages.log" 2>/dev/null | tail -1)"
 assert_eq "$actual_seq_tc005" "$expected_seq_tc005" \
     "TC-005: sentinel sequence_number is next after existing messages"
@@ -213,7 +213,7 @@ printf '\n# --- idempotent: already-ended session ---\n'
 
 # PAIR_TC005 is now ended — re-use it
 lines_before_idem="$(wc -l < "$TEST_BASE_DIR/$PAIR_TC005/messages.log" 2>/dev/null | tr -d ' ')"
-json_before_idem="$(/usr/bin/jq -c '.' "$SESSION_JSON_TC005" 2>/dev/null)"
+json_before_idem="$("$_JQ" -c '.' "$SESSION_JSON_TC005" 2>/dev/null)"
 
 idem_exit=0
 idem_stdout="$(TALK_SESSIONS_BASE="$TEST_BASE_DIR" \
@@ -233,7 +233,7 @@ assert_eq "$lines_after_idem" "$lines_before_idem" \
     "idempotent: messages.log line count unchanged (no duplicate sentinel)"
 
 # session.json must be unchanged
-json_after_idem="$(/usr/bin/jq -c '.' "$SESSION_JSON_TC005" 2>/dev/null)"
+json_after_idem="$("$_JQ" -c '.' "$SESSION_JSON_TC005" 2>/dev/null)"
 assert_eq "$json_after_idem" "$json_before_idem" \
     "idempotent: session.json unchanged after second end call"
 
@@ -260,7 +260,7 @@ tc006_stdout="$(TALK_SESSIONS_BASE="$TEST_BASE_DIR" \
 assert_success "$tc006_exit" "TC-006: end by peer exits 0"
 
 # session.json must show status=ended
-json_tc006="$(/usr/bin/jq -c '.' "$SESSION_JSON_TC006" 2>/dev/null)"
+json_tc006="$("$_JQ" -c '.' "$SESSION_JSON_TC006" 2>/dev/null)"
 assert_json_field "$json_tc006" '.status' "ended" \
     "TC-006: session.json status=ended after peer end"
 

@@ -71,6 +71,31 @@ if [ -z "$pair_code" ]; then
     exit 1
 fi
 
+# ---------------------------------------------------------------------------
+# Remote mode (FR-016, FR-018, FR-019, change-001): talks-server flips the
+# status and appends the sentinel; ending twice is idempotent like local.
+# The token record is kept so a later send reports ERR_TALK_SESSION_ENDED
+# instead of falling back to a local "not found".
+# ---------------------------------------------------------------------------
+. "$LIB_DIR/remote.sh"
+if talk_remote_has_record "$pair_code"; then
+    if ! talk_remote_load_record "$pair_code"; then
+        printf 'end.sh: corrupt remote token record for "%s"\n' "$pair_code" >&2
+        exit 1
+    fi
+    if ! talk_remote_call POST "${TR_HOST}/v1/sessions/${pair_code}/end" '{}' "$TR_TOKEN" 20 || \
+       [ "$TR_STATUS" != "200" ]; then
+        talk_remote_fail "$TR_HOST"
+    fi
+    already="$(printf '%s' "$TR_BODY" | "$_JQ" -r '.already_ended // false' 2>/dev/null)"
+    if [ "$already" = "true" ]; then
+        printf 'Phiên chat đã được kết thúc trước đó.\n'
+    else
+        printf 'Phiên chat %s đã kết thúc.\n' "$pair_code"
+    fi
+    exit 0
+fi
+
 sessions_base="${TALK_SESSIONS_BASE:-$HOME/.claude/talk-sessions}"
 session_dir="${sessions_base}/${pair_code}"
 session_json="${session_dir}/session.json"
@@ -90,7 +115,7 @@ fi
 # SD §10.2 / D6: "first-write-wins"; the caller who arrives second must NOT
 # produce an error — both callers should exit cleanly.
 # ---------------------------------------------------------------------------
-current_status="$(/usr/bin/jq -r '.status // empty' "$session_json" 2>/dev/null)"
+current_status="$("$_JQ" -r '.status // empty' "$session_json" 2>/dev/null)"
 
 if [ "$current_status" = "ended" ]; then
     printf 'Phiên chat đã được kết thúc trước đó.\n'
@@ -104,11 +129,11 @@ fi
 # uses for its update so that created_at (and pair_code/initiator/peer) are
 # carried forward verbatim.
 # ---------------------------------------------------------------------------
-existing_pair_code="$(/usr/bin/jq -r '.pair_code        // empty' "$session_json" 2>/dev/null)"
-existing_created_at="$(/usr/bin/jq -r '.created_at       // empty' "$session_json" 2>/dev/null)"
-existing_initiator="$(/usr/bin/jq -r '.initiator        // empty' "$session_json" 2>/dev/null)"
-existing_peer_raw="$(/usr/bin/jq -r '.peer              // empty' "$session_json" 2>/dev/null)"
-existing_msg_log_path="$(/usr/bin/jq -r '.message_log_path // empty' "$session_json" 2>/dev/null)"
+existing_pair_code="$("$_JQ" -r '.pair_code        // empty' "$session_json" 2>/dev/null)"
+existing_created_at="$("$_JQ" -r '.created_at       // empty' "$session_json" 2>/dev/null)"
+existing_initiator="$("$_JQ" -r '.initiator        // empty' "$session_json" 2>/dev/null)"
+existing_peer_raw="$("$_JQ" -r '.peer              // empty' "$session_json" 2>/dev/null)"
+existing_msg_log_path="$("$_JQ" -r '.message_log_path // empty' "$session_json" 2>/dev/null)"
 
 if [ -z "$existing_pair_code" ] || [ -z "$existing_created_at" ] || \
    [ -z "$existing_initiator" ]; then
@@ -158,7 +183,7 @@ fi
 # close in plain bash without a distributed lock (same accepted tradeoff as
 # connect.sh's TOCTOU comment).
 # ---------------------------------------------------------------------------
-recheck_status="$(/usr/bin/jq -r '.status // empty' "$session_json" 2>/dev/null)"
+recheck_status="$("$_JQ" -r '.status // empty' "$session_json" 2>/dev/null)"
 if [ "$recheck_status" = "ended" ]; then
     printf 'Phiên chat đã được kết thúc trước đó.\n'
     exit 0
@@ -180,7 +205,7 @@ fi
 # ---------------------------------------------------------------------------
 tmp_file="${session_dir}/session.json.tmp.$$.${RANDOM}"
 
-if ! /usr/bin/jq -n \
+if ! "$_JQ" -n \
         --arg  pair_code         "$existing_pair_code"     \
         --arg  created_at        "$existing_created_at"    \
         --arg  status            "ended"                   \

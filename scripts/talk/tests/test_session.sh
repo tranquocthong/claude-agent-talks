@@ -90,20 +90,20 @@ SESSION_JSON="$TEST_BASE_DIR/$PAIR3/session.json"
 assert_file_exists "$SESSION_JSON" "session.json created"
 
 json_content=""
-json_content="$(/usr/bin/jq -c '.' "$SESSION_JSON" 2>/dev/null)" || true
+json_content="$("$_JQ" -c '.' "$SESSION_JSON" 2>/dev/null)" || true
 assert_json_field "$json_content" '.pair_code'         "$PAIR3"     "session.json has correct pair_code"
 assert_json_field "$json_content" '.status'            "waiting"    "session.json status=waiting"
 assert_json_field "$json_content" '.initiator'         "agent-A"    "session.json has initiator"
 assert_json_field "$json_content" '.peer'              "null"       "session.json peer=null initially"
 assert_json_field "$json_content" '.message_log_path'  "$MSG_LOG"   "session.json has message_log_path"
-created_at="$(/usr/bin/jq -r '.created_at' "$SESSION_JSON" 2>/dev/null)" || true
+created_at="$("$_JQ" -r '.created_at' "$SESSION_JSON" 2>/dev/null)" || true
 assert_contains "$created_at" "T" "session.json created_at is ISO8601 (contains T separator)"
 
 # TC: update to connected with peer name
 upd_exit=0
 atomic_write_session_json "$PAIR3" "connected" "agent-A" "agent-B" "$MSG_LOG" || upd_exit=$?
 assert_success "$upd_exit" "atomic_write_session_json returns 0 for connected update"
-json_upd="$(/usr/bin/jq -c '.' "$SESSION_JSON" 2>/dev/null)" || true
+json_upd="$("$_JQ" -c '.' "$SESSION_JSON" 2>/dev/null)" || true
 assert_json_field "$json_upd" '.status' "connected" "session.json status updated to connected"
 assert_json_field "$json_upd" '.peer'   "agent-B"   "session.json peer updated to agent-B"
 
@@ -113,7 +113,7 @@ assert_eq "$stale_count" "0" "no stale tmp files remain after successful atomic 
 
 # TC: output is valid JSON (parseable by jq)
 parse_exit=0
-/usr/bin/jq '.' "$SESSION_JSON" > /dev/null 2>&1 || parse_exit=$?
+"$_JQ" '.' "$SESSION_JSON" > /dev/null 2>&1 || parse_exit=$?
 assert_success "$parse_exit" "session.json is valid JSON"
 
 # TC: fails on empty pair_code

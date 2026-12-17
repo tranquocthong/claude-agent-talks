@@ -80,19 +80,19 @@ assert_eq "$ACTUAL_LINES" "$EXPECTED_LINES" \
 # ever fails, that's a more severe corruption bug, not bug-001 itself).
 _invalid_json=0
 while IFS= read -r _line; do
-    printf '%s' "$_line" | /usr/bin/jq -e . >/dev/null 2>&1 || _invalid_json=$((_invalid_json + 1))
+    printf '%s' "$_line" | "$_JQ" -e . >/dev/null 2>&1 || _invalid_json=$((_invalid_json + 1))
 done < "$MESSAGES_LOG"
 assert_eq "$_invalid_json" "0" \
     "bug-001: all lines remain valid JSON (no byte-level corruption)"
 
 # The actual bug: sequence_number must be unique across all lines.
-_dup_count="$(/usr/bin/jq -r '.sequence_number' "$MESSAGES_LOG" 2>/dev/null | sort -n | uniq -d | wc -l | tr -d ' ')"
+_dup_count="$("$_JQ" -r '.sequence_number' "$MESSAGES_LOG" 2>/dev/null | sort -n | uniq -d | wc -l | tr -d ' ')"
 assert_eq "$_dup_count" "0" \
     "bug-001: no duplicate sequence_number values under concurrent writes"
 
 # And they must be contiguous 1..N (no gaps either — a stronger check than
 # uniqueness alone; a correct fix should produce a clean 1..21 sequence).
-_seq_sorted="$(/usr/bin/jq -r '.sequence_number' "$MESSAGES_LOG" 2>/dev/null | sort -n | tr '\n' ',' | sed 's/,$//')"
+_seq_sorted="$("$_JQ" -r '.sequence_number' "$MESSAGES_LOG" 2>/dev/null | sort -n | tr '\n' ',' | sed 's/,$//')"
 _expected_sorted="$(i=1; s=""; while [ "$i" -le "$EXPECTED_LINES" ]; do s="${s}${i},"; i=$((i + 1)); done; printf '%s' "$s" | sed 's/,$//')"
 assert_eq "$_seq_sorted" "$_expected_sorted" \
     "bug-001: sequence numbers are contiguous 1..$EXPECTED_LINES with no gaps or duplicates"

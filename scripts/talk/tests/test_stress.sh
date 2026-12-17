@@ -109,7 +109,7 @@ _create_connected_session() {
     session_json="$TEST_BASE_DIR/$pair_code/session.json"
     tmp_file="$TEST_BASE_DIR/$pair_code/session.json.tmp.patch.$$"
 
-    /usr/bin/jq \
+    "$_JQ" \
         --arg status    "connected"           \
         --arg initiator "$TEST_INITIATOR_PID" \
         --arg peer      "$TEST_PEER_PID"      \
@@ -187,7 +187,7 @@ while IFS= read -r _code; do
     _slog="$_sdir/messages.log"
     if [ -f "$_sjson" ] && [ -f "$_slog" ]; then
         _lcount=$(wc -l < "$_slog" | tr -d ' ')
-        _status=$(/usr/bin/jq -r '.status // empty' "$_sjson" 2>/dev/null)
+        _status=$("$_JQ" -r '.status // empty' "$_sjson" 2>/dev/null)
         if [ "$_lcount" = "1" ] && [ "$_status" = "waiting" ]; then
             _s1_valid=$((_s1_valid + 1))
         fi
@@ -233,7 +233,7 @@ assert_eq "$_burst_actual" "$_burst_expected" \
 # Extract all sequence numbers from the NDJSON log (one JSON object per line)
 _seq_tmp="$TEST_BASE_DIR/burst_seqs_$$"
 while IFS= read -r _line; do
-    printf '%s' "$_line" | /usr/bin/jq -r '.sequence_number' 2>/dev/null
+    printf '%s' "$_line" | "$_JQ" -r '.sequence_number' 2>/dev/null
 done < "$BURST_LOG" > "$_seq_tmp"
 
 _seq_total=$(wc -l < "$_seq_tmp" | tr -d ' ')
@@ -379,7 +379,7 @@ assert_eq "$_race_full_errors" "$_race_expected_failures" \
     "concurrent connect: all $_race_expected_failures failed connects report ERR_TALK_SESSION_FULL"
 
 # Assert: session.json.peer is a valid non-null string — not null, not empty, not corrupted
-_race_peer=$(/usr/bin/jq -r '.peer // empty' "$RACE_DIR/$PAIR_RACE/session.json" 2>/dev/null)
+_race_peer=$("$_JQ" -r '.peer // empty' "$RACE_DIR/$PAIR_RACE/session.json" 2>/dev/null)
 TEST_NUM=$((TEST_NUM + 1))
 if [ -n "$_race_peer" ] && [ "$_race_peer" != "null" ]; then
     printf 'ok %d - concurrent connect: session.json.peer is a valid non-null string (not corrupted)\n' \
@@ -393,7 +393,7 @@ else
 fi
 
 # Assert: session.json is still structurally valid JSON (not a partial/merged write)
-_race_json_type=$(/usr/bin/jq 'type' "$RACE_DIR/$PAIR_RACE/session.json" 2>/dev/null)
+_race_json_type=$("$_JQ" 'type' "$RACE_DIR/$PAIR_RACE/session.json" 2>/dev/null)
 assert_eq "$_race_json_type" '"object"' \
     "concurrent connect: session.json is still valid JSON after concurrent writes (no corruption)"
 

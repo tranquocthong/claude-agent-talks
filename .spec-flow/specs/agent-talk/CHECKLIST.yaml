@@ -140,3 +140,48 @@ suites:
         # 20 concurrent send.sh calls (no stagger), asserts messages.log ends
         # up with exactly 21 lines, all valid JSON, and sequence_number values
         # forming a clean contiguous 1..21 run (no duplicates, no gaps).
+  # -------------------------------------------------------------------------
+  # change-001: remote mode (SD §9.3, TC-010..TC-017). Tự động hoá bằng
+  # scripts/talk/tests/test_remote.sh: dựng talks-server tạm trên cổng ngẫu nhiên,
+  # chạy script thật như 2 máy (state dir riêng cho A và B). Mỗi TC dưới đây là
+  # một nhóm assert trong file đó (tìm theo tiền tố "TC-0xx").
+  # Live e2e qua Cloudflare tunnel thật: docs/remote-deployment.md mục 6.
+  - id: suite-remote
+    name: "Remote mode qua talks-server"
+    tags: [smoke, regression]
+    tests:
+      - id: TC-010
+        name: "Remote new + connect"
+        tags: [smoke, automated]
+        # Verify: sh scripts/talk/tests/test_remote.sh — nhóm "TC-010": code 16 ký tự,
+        # file token 600 đúng role, server chỉ lưu sha256 token, không có thư mục local.
+      - id: TC-011
+        name: "Remote send + watcher"
+        tags: [smoke, automated]
+        # Verify: nhóm "TC-011": watcher in "[peer] ..." đúng format local, lọc self-echo,
+        # in "[Session Ended] ..." rồi thoát 0; seq liên tục; end lần 2 idempotent.
+      - id: TC-012
+        name: "Remote connect lỗi"
+        tags: [smoke, automated]
+        # Verify: nhóm "TC-012": NOT_FOUND / FULL / ENDED, và báo rõ khi thiếu TALK_HOST_URL.
+      - id: TC-013
+        name: "Remote token sai"
+        tags: [smoke, automated]
+        # Verify: nhóm "TC-013": token giả -> ERR_TALK_FORBIDDEN, không append.
+      - id: TC-014
+        name: "Rate limit"
+        tags: [regression, automated]
+        # Verify: nhóm "TC-014": server TALK_FAIL_LIMIT=3, connect code sai 5 lần -> ERR_TALK_RATE_LIMITED.
+      - id: TC-015
+        name: "Shared secret"
+        tags: [regression, automated]
+        # Verify: nhóm "TC-015": thiếu secret -> ERR_TALK_FORBIDDEN; secret trong talk.conf -> OK.
+      - id: TC-016
+        name: "Server không tới được + local không đổi"
+        tags: [smoke, automated]
+        # Verify: nhóm "TC-016": ERR_TALK_REMOTE_UNAVAILABLE, không có file token;
+        # không cấu hình -> code 6 ký tự local; TALK_MODE=local ép local.
+      - id: TC-017
+        name: "Seq dưới tải đồng thời qua server"
+        tags: [regression, automated]
+        # Verify: nhóm "TC-017": 40 send song song -> seq 1..41 duy nhất, liên tục.
